@@ -1,0 +1,10 @@
+# Секреты и создаваемые при работе файлы — не хранятся в git
+config.php
+data/*
+!data/.htaccess
+cache/*
+!cache/.htaccess
+uploads/*
+!uploads/.htaccess
+backups/*
+!backups/.htaccess

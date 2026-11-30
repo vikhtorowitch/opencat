@@ -1,0 +1,31 @@
+# OpenCat — правила Apache
+Options -Indexes
+
+# Запрет прямого доступа к конфигу с паролем БД
+<Files "config.php">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</Files>
+
+# Все несуществующие файлы — через index.php (ЧПУ)
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteRule ^ index.php [L]
+</IfModule>
+
+# Кэширование статики в браузере
+<IfModule mod_expires.c>
+	ExpiresActive On
+	ExpiresByType image/webp "access plus 30 days"
+	ExpiresByType image/jpeg "access plus 30 days"
+	ExpiresByType image/png "access plus 30 days"
+	ExpiresByType image/gif "access plus 30 days"
+	ExpiresByType text/css "access plus 7 days"
+</IfModule>
