@@ -104,7 +104,8 @@ function render_catalog_root(): void {
         ctx(title_of('Каталог'), '', '/catalog');
         $subs = [];
         foreach (categories_tree()['root'] as $id) $subs[] = cat_by($id);
-        view('category', ['cat' => null, 'subs' => $subs, 'products' => [], 'total' => 0, 'page' => 1, 'per' => 12, 'path' => '/catalog']);
+        $bc = breadcrumbs([['title' => 'Каталог']]);
+        view('category', ['cat' => null, 'subs' => $subs, 'products' => [], 'total' => 0, 'page' => 1, 'per' => 12, 'path' => '/catalog', 'bc' => $bc]);
 }
 
 function render_category(array $cat): void {
@@ -114,7 +115,7 @@ function render_category(array $cat): void {
         ctx(title_of($cat['title'], $cat['seo_title']),
                 $cat['seo_description'] !== '' ? $cat['seo_description'] : excerpt($cat['description']),
                 $canonPath);
-        $bc = breadcrumbs([['title' => $cat['title']]]);
+        $bc = breadcrumbs(cat_crumbs($cat));
 
         $subs = [];
         foreach (categories_tree()['byId'][(int)$cat['id']]['children'] ?? [] as $cid) {

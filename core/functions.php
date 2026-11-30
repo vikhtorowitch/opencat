@@ -301,6 +301,22 @@ function cat_url(array $cat, bool $all = false): string {
 	return '/catalog/' . implode('/', $slugs);
 }
 
+/**
+ * Пункты хлебных крошек для раздела: все родители (ссылками) + сам раздел (без ссылки).
+ * Возвращает массив для breadcrumbs().
+ */
+function cat_crumbs(array $cat, bool $all = false): array {
+	$items = [];
+	$chain = cat_chain((int)$cat['id'], $all);
+	$last = count($chain) - 1;
+	foreach ($chain as $i => $c) {
+		$items[] = $i === $last
+			? ['title' => $c['title']]
+			: ['title' => $c['title'], 'url' => cat_url($c, $all)];
+	}
+	return $items;
+}
+
 function product_url(array $p, bool $all = false): string {
 	$cid = (int)($p['category_id'] ?? 0);
 	$cat = $cid ? cat_by($cid, $all) : null;
