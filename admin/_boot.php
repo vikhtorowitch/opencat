@@ -1,0 +1,112 @@
+<?php
+// OpenCat — общая загрузка для админки (без проверки входа)
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
+define('ROOT', dirname(__DIR__));
+
+if (!is_file(ROOT . '/config.php')) {
+        header('Location: ../install.php');
+        exit;
+}
+
+require ROOT . '/core/db.php';
+if (!empty(config()['debug'])) ini_set('display_errors', '1');
+
+require ROOT . '/core/functions.php';
+require ROOT . '/core/cache.php';
+require ROOT . '/core/images.php';
+require ROOT . '/core/seo.php';
+
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/']);
+session_start();
+load_settings();
+
+/** Экранированный вывод в админке */
+function a_url(string $file): string {
+        return basename($file);
+}
+
+/** Открыть сайт (корень, с учётом подкаталога установки) */
+function site_root_url(): string {
+        $s = rtrim(setting('site_url'), '/');
+        return $s !== '' ? $s . '/' : root_base() . '/';
+}
+
+// ---------- Оформление админки ----------
+
+/** Простая пагинация для списков в админке */
+function admin_pager(int $total, int $page, int $per, string $file, array $params = []): string {
+        if ($total <= $per) return '';
+        $pages = (int)ceil($total / $per);
+        $out = '<nav class="pagination admin-pager">';
+        for ($i = 1; $i <= $pages; $i++) {
+                $params['page'] = $i;
+                $qs = http_build_query(array_filter($params, fn($v) => $v !== ''));
+                $out .= $i === $page
+                        ? '<span class="pg-cur">' . $i . '</span>'
+                        : '<a href="' . e($file . ($qs ? '?' . $qs : '')) . '">' . $i . '</a>';
+        }
+        return $out . '</nav>';
+}
+
+
+function admin_layout_start(string $title, string $active = ''): void {
+        global $ADMIN_USER;
+        $flashes = get_flashes();
+        $newOrders = 0;
+        $newMsgs = 0;
+        try {
+                $newOrders = (int)qv("SELECT COUNT(*) FROM orders WHERE status='new'");
+                $newMsgs = (int)qv("SELECT COUNT(*) FROM messages WHERE is_read=0");
+        } catch (Throwable $e) {}
+        $nav = [
+                ['index.php', 'Дашборд', 'index', 0],
+                ['categories.php', 'Разделы', 'categories', 0],
+                ['products.php', 'Товары', 'products', 0],
+                ['pages.php', 'Страницы', 'pages', 0],
+                ['news.php', 'Новости', 'news', 0],
+                ['orders.php', 'Заказы', 'orders', $newOrders],
+                ['messages.php', 'Сообщения', 'messages', $newMsgs],
+                ['settings.php', 'Настройки', 'settings', 0],
+                ['templates.php', 'Шаблоны', 'templates', 0],
+                ['redirects.php', 'Редиректы', 'redirects', 0],
+                ['backup.php', 'Бэкап', 'backup', 0],
+        ];
+        ?><!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($title) ?> — Панель управления</title>
+<link rel="stylesheet" href="admin.css">
+<script src="editor.js" defer></script>
+<script src="admin.js" defer></script>
+</head>
+<body class="admin-body">
+<aside class="admin-side">
+        <div class="admin-logo"><?= e(setting('site_name')) ?><span class="muted">панель</span></div>
+        <nav>
+                <?php foreach ($nav as [$file, $label, $key, $badge]): ?>
+                <a href="<?= e($file) ?>" class="<?= $active === $key ? 'active' : '' ?>"><?= e($label) ?><?php if ($badge): ?> <span class="badge"><?= (int)$badge ?></span><?php endif; ?></a>
+                <?php endforeach; ?>
+        </nav>
+        <div class="admin-side-foot">
+                <a href="<?= e(site_root_url()) ?>" target="_blank">Открыть сайт &rarr;</a>
+                <a href="logout.php">Выйти (<?= e($ADMIN_USER['login'] ?? '') ?>)</a>
+        </div>
+</aside>
+<main class="admin-main">
+        <?php foreach ($flashes as $f): ?>
+        <div class="flash flash-<?= e($f['t']) ?>"><?= e($f['m']) ?></div>
+        <?php endforeach; ?>
+        <h1><?= e($title) ?></h1>
+<?php
+}
+
+function admin_layout_end(): void {
+        ?></main>
+</body>
+</html><?php
+}
