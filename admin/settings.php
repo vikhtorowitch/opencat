@@ -1,0 +1,110 @@
+<?php
+// OpenCat — настройки сайта
+require __DIR__ . '/_inc.php';
+
+$a = $_GET['a'] ?? 'form';
+
+if (is_post()) {
+	check_csrf();
+
+	if ($a === 'clearcache') {
+		cache_clear();
+		flash('Кэш сайта очищен');
+		redirect('settings.php');
+	}
+
+	if ($a === 'save') {
+		// текстовые настройки
+		$keys = ['site_name', 'site_url', 'meta_title_tpl', 'meta_desc_default', 'home_title', 'home_text',
+			'phone', 'email', 'address', 'worktime', 'notify_email', 'head_code', 'robots_extra',
+			'currency', 'currency_code', 'per_page', 'cache_ttl'];
+		foreach ($keys as $k) setting_save($k, trim($_POST[$k] ?? ''));
+
+		setting_save('cache_enabled', isset($_POST['cache_enabled']) ? '1' : '0');
+		if ((int)$_POST['per_page'] < 1) setting_save('per_page', '12');
+		if ((int)setting('cache_ttl') < 60) setting_save('cache_ttl', '3600');
+
+		// смена пароля
+		$np = $_POST['new_pass'] ?? '';
+		$np2 = $_POST['new_pass2'] ?? '';
+		if ($np !== '' || $np2 !== '') {
+			if (strlen($np) < 6) flash('Новый пароль слишком короткий (минимум 6 символов)', 'err');
+			elseif ($np !== $np2) flash('Пароли не совпадают', 'err');
+			else {
+				q("UPDATE users SET pass_hash=? WHERE id=?", [password_hash($np, PASSWORD_DEFAULT), (int)$_SESSION['admin_id']]);
+				flash('Пароль изменён');
+			}
+		}
+
+		cache_clear();
+		flash('Настройки сохранены');
+		redirect('settings.php');
+	}
+}
+
+admin_layout_start('Настройки сайта', 'settings');
+?>
+<form method="post" action="settings.php?a=save">
+	<input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+
+	<div class="dash-cols">
+		<div class="panel">
+			<h2>Основное</h2>
+			<label>Название сайта * <input name="site_name" value="<?= e(setting('site_name')) ?>" required></label>
+			<label>Адрес сайта (для SEO, canonical и sitemap) <input name="site_url" value="<?= e(setting('site_url')) ?>" placeholder="https://vasdomen.ru"> <span class="muted">начните с https:// и укажите без слеша на конце</span></label>
+			<label>Валюта на сайте <input name="currency" value="<?= e(setting('currency', '₽')) ?>" placeholder="₽ или руб."></label>
+			<label>Код валюты (для поисковиков, ISO 4217) <input name="currency_code" value="<?= e(setting('currency_code', 'RUB')) ?>"></label>
+			<label>Товаров на странице раздела <input type="number" name="per_page" value="<?= e(setting('per_page', '12')) ?>"></label>
+		</div>
+
+		<div class="panel">
+			<h2>Контакты (в подвале и на странице «Контакты»)</h2>
+			<label>Телефон <input name="phone" value="<?= e(setting('phone')) ?>"></label>
+			<label>E-mail <input name="email" value="<?= e(setting('email')) ?>"></label>
+			<label>Адрес <input name="address" value="<?= e(setting('address')) ?>"></label>
+			<label>Режим работы <input name="worktime" value="<?= e(setting('worktime')) ?>"></label>
+			<label>E-mail для уведомлений о заказах и сообщениях <input name="notify_email" value="<?= e(setting('notify_email')) ?>" placeholder="если пусто — используется E-mail выше"></label>
+		</div>
+	</div>
+
+	<div class="dash-cols">
+		<div class="panel">
+			<h2>Главная страница</h2>
+			<label>Заголовок <input name="home_title" value="<?= e(setting('home_title', 'Добро пожаловать!')) ?>"></label>
+			<label>Текст приветствия <textarea name="home_text" rows="3"><?= e(setting('home_text')) ?></textarea></label>
+		</div>
+
+		<div class="panel">
+			<h2>SEO по умолчанию</h2>
+			<label>Шаблон title страниц <input name="meta_title_tpl" value="<?= e(setting('meta_title_tpl', '{title} — {site}')) ?>"> <span class="muted">{title} — название страницы, {site} — название сайта</span></label>
+			<label>Description по умолчанию <textarea name="meta_desc_default" rows="2"><?= e(setting('meta_desc_default')) ?></textarea> <span class="muted">если у страницы нет своего описания, используется начало её текста</span></label>
+			<label>Дополнительные строки для robots.txt <textarea name="robots_extra" rows="2"><?= e(setting('robots_extra')) ?></textarea></label>
+		</div>
+	</div>
+
+	<div class="dash-cols">
+		<div class="panel">
+			<h2>Кэш страниц (важно для слабого хостинга)</h2>
+			<label class="check"><input type="checkbox" name="cache_enabled" value="1" <?= setting('cache_enabled', '1') === '1' ? 'checked' : '' ?>> Включить кэш готовых страниц</label>
+			<label>Время жизни кэша, секунд <input type="number" name="cache_ttl" value="<?= e(setting('cache_ttl', '3600')) ?>"> <span class="muted">кэш сбрасывается автоматически при любом изменении в админке</span></label>
+		</div>
+
+		<div class="panel">
+			<h2>Вставки в код</h2>
+			<label>Код перед &lt;/head&gt; (Метрика, Analytics и т.п.) <textarea name="head_code" rows="4"><?= e(setting('head_code')) ?></textarea> <span class="muted">вставляется как есть — осторожно, ошибки здесь видны на всех страницах</span></label>
+		</div>
+	</div>
+
+	<div class="panel">
+		<h2>Смена пароля</h2>
+		<div class="pass-fields">
+			<label>Новый пароль <input type="password" name="new_pass" autocomplete="new-password"></label>
+			<label>Повторите пароль <input type="password" name="new_pass2" autocomplete="new-password"></label>
+		</div>
+		<span class="muted">оставьте оба поля пустыми, чтобы не менять пароль</span>
+	</div>
+
+	<button class="btn btn-pri" type="submit">Сохранить настройки</button>
+</form>
+
+<?php admin_layout_end(); ?>
