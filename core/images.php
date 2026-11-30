@@ -72,7 +72,12 @@ function img_process(string $tmp, int $maxMain = 1600, int $maxThumb = 400): ?st
 	$name = date('Ymd') . '-' . bin2hex(random_bytes(5));
 	$dir = ROOT . '/uploads';
 	$tdir = ROOT . '/uploads/th';
+	if (!is_dir($dir)) @mkdir($dir, 0755, true);
 	if (!is_dir($tdir)) @mkdir($tdir, 0755, true);
+	if (!is_dir($dir) || !is_writable($dir) || !is_dir($tdir) || !is_writable($tdir)) {
+		imagedestroy($im);
+		return null;
+	}
 
 	$w = imagesx($im); $h = imagesy($im);
 
@@ -84,12 +89,16 @@ function img_process(string $tmp, int $maxMain = 1600, int $maxThumb = 400): ?st
 	$ext = img_has_alpha($im) ? 'png' : 'jpg';
 	$file = $name . '.' . $ext;
 
-	if ($ext === 'png') {
-		imagepng($main, "$dir/$file", 6);
-		imagepng($thumb, "$tdir/$file", 6);
-	} else {
-		imagejpeg($main, "$dir/$file", 82);
-		imagejpeg($thumb, "$tdir/$file", 82);
+	$ok = $ext === 'png'
+		? (@imagepng($main, "$dir/$file", 6) && @imagepng($thumb, "$tdir/$file", 6))
+		: (@imagejpeg($main, "$dir/$file", 82) && @imagejpeg($thumb, "$tdir/$file", 82));
+	if (!$ok) {
+		@unlink("$dir/$file");
+		@unlink("$tdir/$file");
+		if ($main !== $im) imagedestroy($main);
+		imagedestroy($thumb);
+		imagedestroy($im);
+		return null;
 	}
 	imagewebp_safe($main, "$dir/$name.webp", 82);
 	imagewebp_safe($thumb, "$tdir/$name.webp", 80);

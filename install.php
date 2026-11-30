@@ -78,35 +78,53 @@ function install_schema(string $driver): array {
 
 // ---------- Демо-картинки (генерируются через GD) ----------
 function install_demo_image(array $rgb1, array $rgb2, int $seed): ?string {
-        $w = 800; $h = 600;
-        $im = imagecreatetruecolor($w, $h);
-        for ($y = 0; $y < $h; $y++) {
-                $k = $y / $h;
-                $c = imagecolorallocate($im,
-                        (int)round($rgb1[0] + ($rgb2[0] - $rgb1[0]) * $k),
-                        (int)round($rgb1[1] + ($rgb2[1] - $rgb1[1]) * $k),
-                        (int)round($rgb1[2] + ($rgb2[2] - $rgb1[2]) * $k));
-                imagefilledrectangle($im, 0, $y, $w, $y, $c);
-        }
-        // декоративные фигуры вместо текста (работает без шрифтов)
-        $white = imagecolorallocatealpha($im, 255, 255, 255, 70);
-        $dark = imagecolorallocatealpha($im, 0, 0, 0, 80);
-        imagefilledellipse($im, (int)($w * 0.68), (int)($h * 0.38), 210, 210, $white);
-        imagefilledellipse($im, (int)($w * 0.32), (int)($h * 0.62), 260, 260, $white);
-        imagefilledrectangle($im, (int)($w * 0.18), (int)($h * 0.30), (int)($w * 0.44), (int)($h * 0.70), $dark);
-        imagefilledrectangle($im, (int)($w * 0.55), (int)($h * 0.55), (int)($w * 0.82), (int)($h * 0.78), $dark);
-        for ($i = 0; $i < 6; $i++) {
-                $x = ($seed * 37 + $i * 131) % $w;
-                $y = ($seed * 59 + $i * 97) % $h;
-                imagefilledellipse($im, $x, $y, 24, 24, $white);
-        }
+        try {
+                $w = 800; $h = 600;
+                $im = @imagecreatetruecolor($w, $h);
+                if (!$im) return null;
+                for ($y = 0; $y < $h; $y++) {
+                        $k = $y / $h;
+                        $c = imagecolorallocate($im,
+                                (int)round($rgb1[0] + ($rgb2[0] - $rgb1[0]) * $k),
+                                (int)round($rgb1[1] + ($rgb2[1] - $rgb1[1]) * $k),
+                                (int)round($rgb1[2] + ($rgb2[2] - $rgb1[2]) * $k));
+                        imagefilledrectangle($im, 0, $y, $w, $y, $c);
+                }
+                // декоративные фигуры вместо текста (работает без шрифтов)
+                $white = imagecolorallocatealpha($im, 255, 255, 255, 70);
+                $dark = imagecolorallocatealpha($im, 0, 0, 0, 80);
+                imagefilledellipse($im, (int)($w * 0.68), (int)($h * 0.38), 210, 210, $white);
+                imagefilledellipse($im, (int)($w * 0.32), (int)($h * 0.62), 260, 260, $white);
+                imagefilledrectangle($im, (int)($w * 0.18), (int)($h * 0.30), (int)($w * 0.44), (int)($h * 0.70), $dark);
+                imagefilledrectangle($im, (int)($w * 0.55), (int)($h * 0.55), (int)($w * 0.82), (int)($h * 0.78), $dark);
+                for ($i = 0; $i < 6; $i++) {
+                        $x = ($seed * 37 + $i * 131) % $w;
+                        $y = ($seed * 59 + $i * 97) % $h;
+                        imagefilledellipse($im, $x, $y, 24, 24, $white);
+                }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'oc');
-        imagejpeg($im, $tmp, 90);
-        imagedestroy($im);
-        $name = img_process($tmp);
-        @unlink($tmp);
-        return $name;
+                // tempnam может вернуть false (open_basedir / нет прав на системный tmp) —
+                // пробуем папки проекта, которые точно доступны на запись
+                $tmp = @tempnam(sys_get_temp_dir(), 'oc');
+                if ($tmp === false) {
+                        foreach ([ROOT . '/data', ROOT . '/cache', ROOT . '/uploads'] as $d) {
+                                if (!is_dir($d)) @mkdir($d, 0755, true);
+                                if (is_dir($d) && is_writable($d)) { $tmp = @tempnam($d, 'oc'); }
+                                if ($tmp !== false) break;
+                        }
+                }
+                if ($tmp === false) { imagedestroy($im); return null; }
+
+                $ok = @imagejpeg($im, $tmp, 90);
+                imagedestroy($im);
+                if (!$ok) { @unlink($tmp); return null; }
+
+                $name = img_process($tmp);
+                @unlink($tmp);
+                return $name;
+        } catch (Throwable $ex) {
+                return null; // демо-картинка не критична: установка не должна падать
+        }
 }
 
 // ---------- Установка ----------
@@ -157,8 +175,11 @@ if (is_post() && !$installed) {
 
         if (!$errors) {
                 try {
-                        // таблицы
+                        // таблицы (IF NOT EXISTS — чтобы повторный запуск после сбоя не падал)
                         foreach (install_schema($values['driver']) as $sql) {
+                                if ($values['driver'] === 'mysql' && strpos($sql, 'CREATE TABLE ') === 0) {
+                                        $sql = 'CREATE TABLE IF NOT EXISTS ' . substr($sql, strlen('CREATE TABLE '));
+                                }
                                 $pdo->exec($sql);
                         }
 
@@ -177,15 +198,23 @@ if (is_post() && !$installed) {
                                 'cache_enabled' => '1', 'cache_ttl' => '3600',
                                 'head_code' => '', 'robots_extra' => '',
                         ];
-                        $st = $pdo->prepare("INSERT INTO settings (skey, svalue) VALUES (?,?)");
+                        $st = $pdo->prepare($values['driver'] === 'sqlite'
+                                ? "INSERT OR IGNORE INTO settings (skey, svalue) VALUES (?,?)"
+                                : "INSERT IGNORE INTO settings (skey, svalue) VALUES (?,?)");
                         foreach ($seed as $k => $v) $st->execute([$k, $v]);
 
-                        // администратор
-                        $pdo->prepare("INSERT INTO users (login, pass_hash, created_at) VALUES (?,?,?)")
+                        // администратор (не перезаписываем уже созданного при повторной попытке)
+                        $pdo->prepare($values['driver'] === 'sqlite'
+                                ? "INSERT OR IGNORE INTO users (login, pass_hash, created_at) VALUES (?,?,?)"
+                                : "INSERT IGNORE INTO users (login, pass_hash, created_at) VALUES (?,?,?)")
                                 ->execute([$values['admin_login'], password_hash($values['admin_pass'], PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
 
-                        // демо-контент
+                        // папки и защитные .htaccess нужны ДО генерации демо-картинок
+                        install_dirs();
+
+                        // демо-контент (только в пустые таблицы — повторный запуск не создаёт дублей)
                         $now = date('Y-m-d H:i:s');
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM categories")->fetchColumn() === 0) {
                         $demo = [
                                 // [индекс родителя, title, slug, описание]
                                 [0, 'Электроника', 'elektronika', 'Современные устройства для дома и работы.'],
@@ -212,9 +241,11 @@ if (is_post() && !$installed) {
                         foreach ($prods as $i => $d) {
                                 $img = install_demo_image([16 + $i * 12, 185 - $i * 8, 129 + $i * 21], [250 - $i * 10, 240 - $i * 15, 210 + $i * 5], $i + 2);
                                 $pdo->prepare("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'1',?,?)")
-                                        ->execute([$catIds[$d[0]], $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode([$img], JSON_UNESCAPED_UNICODE), $now, $now]);
+                                        ->execute([$catIds[$d[0]], $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode($img ? [$img] : [], JSON_UNESCAPED_UNICODE), $now, $now]);
+                        }
                         }
 
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM pages")->fetchColumn() === 0) {
                         $pages = [
                                 ['О компании', 'o-kompanii', '<p>Мы небольшой магазин, который тщательно отбирает товары и отвечает за их качество. Работаем с 2020 года, доставляем по всей стране.</p><h3>Почему нас выбирают</h3><ul><li>Проверенные поставщики и гарантия на весь товар</li><li>Доставка от 1 дня</li><li>Реальные консультации живых людей</li></ul>', 1],
                                 ['Доставка и оплата', 'dostavka-i-oplata', '<h3>Доставка</h3><p>Курьером по городу — на следующий день. В регионы — почтой или транспортной компанией, 3–10 дней.</p><h3>Оплата</h3><p>Картой онлайн при оформлении заказа или наличными курьеру.</p>', 1],
@@ -224,6 +255,7 @@ if (is_post() && !$installed) {
                                         ->execute([$d[0], $d[1], $d[2], $d[3], $now, $now]);
                         }
 
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM news")->fetchColumn() === 0) {
                         $newsItems = [
                                 ['Мы открылись!', 'my-otkrylis', '<p>Сайт запущен! В каталоге уже доступны первые товары, а подписчики получают скидку на первый заказ.</p>'],
                                 ['Новые поступления в разделе «Гаджеты»', 'novye-postupleniya', '<p>Привезли умные лампы, наушники и повербанки. Загляните в раздел «Электроника» — там всё свежее.</p>'],
@@ -232,12 +264,12 @@ if (is_post() && !$installed) {
                                 $pdo->prepare("INSERT INTO news (title, slug, content, published_at, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")
                                         ->execute([$d[0], $d[1], $d[2], date('Y-m-d 12:00:00', strtotime('-' . $i . ' day')), $now, $now]);
                         }
+                        }
 
-                        install_dirs();
                         cache_clear();
                         @unlink(ROOT . '/cache/settings.php');
                 } catch (Throwable $ex) {
-                        $errors[] = 'Ошибка при создании БД: ' . $ex->getMessage();
+                        $errors[] = 'Ошибка при установке: ' . $ex->getMessage();
                         @unlink(ROOT . '/config.php');
                 }
         }

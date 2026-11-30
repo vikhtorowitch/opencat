@@ -8,3 +8,7 @@ uploads/*
 !uploads/.htaccess
 backups/*
 !backups/.htaccess
+
+# Архивы сборки/выгрузки
+*.zip
+*.tar.gz
