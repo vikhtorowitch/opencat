@@ -4,16 +4,22 @@ require __DIR__ . '/_inc.php';
 
 $a = $_GET['a'] ?? 'list';
 
-/** Все таблицы БД */
+/** Все таблицы БД (при заданном префиксе — только таблицы OpenCat) */
 function dump_tables(): array {
+	$prefix = db_prefix();
+	$out = [];
 	if (db_driver() === 'sqlite') {
-		$t = [];
-		foreach (q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name") as $r) $t[] = $r['name'];
-		return $t;
+		foreach (q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name") as $r) {
+			$name = (string)$r['name'];
+			if ($prefix === '' || strpos($name, $prefix) === 0) $out[] = $name;
+		}
+		return $out;
 	}
-	$t = [];
-	foreach (q("SHOW TABLES") as $r) $t[] = (string)reset($r);
-	return $t;
+	foreach (q("SHOW TABLES") as $r) {
+		$name = (string)reset($r);
+		if ($prefix === '' || strpos($name, $prefix) === 0) $out[] = $name;
+	}
+	return $out;
 }
 
 /** SQL-дамп всей БД */

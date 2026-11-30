@@ -12,6 +12,7 @@ $installed = is_file(ROOT . '/config.php');
 $errors = [];
 $values = [
         'driver' => 'mysql', 'host' => 'localhost', 'dbname' => '', 'user' => '', 'pass' => '',
+        'prefix' => '',
         'site_name' => 'Мой магазин', 'admin_login' => 'admin', 'admin_pass' => '', 'admin_pass2' => '',
 ];
 
@@ -49,31 +50,45 @@ function install_dirs(): array {
 }
 
 // ---------- Схема БД ----------
-function install_schema(string $driver): array {
+function install_schema(string $driver, string $prefix = ''): array {
+        $p = $prefix;
         if ($driver === 'mysql') return [
-                "CREATE TABLE settings (skey VARCHAR(64) NOT NULL PRIMARY KEY, svalue TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, login VARCHAR(64) NOT NULL UNIQUE, pass_hash VARCHAR(255) NOT NULL, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE categories (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, description TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY parent_id (parent_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE pages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, in_menu TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE news (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), published_at DATETIME, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE order_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, order_id INT UNSIGNED DEFAULT 0, product_id INT UNSIGNED DEFAULT 0, title VARCHAR(255), price DECIMAL(12,2) DEFAULT 0, qty INT DEFAULT 1, KEY order_id (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE messages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), contact VARCHAR(255), message TEXT, is_read TINYINT DEFAULT 0, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE redirects (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255), code INT DEFAULT 301, KEY from_url (from_url)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}settings (skey VARCHAR(64) NOT NULL PRIMARY KEY, svalue TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, login VARCHAR(64) NOT NULL UNIQUE, pass_hash VARCHAR(255) NOT NULL, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}categories (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, description TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY parent_id (parent_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}pages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, in_menu TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}news (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), published_at DATETIME, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, order_id INT UNSIGNED DEFAULT 0, product_id INT UNSIGNED DEFAULT 0, title VARCHAR(255), price DECIMAL(12,2) DEFAULT 0, qty INT DEFAULT 1, KEY order_id (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}messages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), contact VARCHAR(255), message TEXT, is_read TINYINT DEFAULT 0, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}redirects (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255), code INT DEFAULT 301, KEY from_url (from_url)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ];
         return [
-                "CREATE TABLE IF NOT EXISTS settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
-                "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, created_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT, seo_title TEXT, seo_description TEXT, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, sku TEXT, price NUMERIC DEFAULT 0, short_description TEXT, description TEXT, images TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, in_menu INTEGER DEFAULT 0, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS news (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, published_at TEXT, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_name TEXT, phone TEXT, email TEXT, comment TEXT, total NUMERIC DEFAULT 0, status TEXT DEFAULT 'new', created_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, title TEXT, price NUMERIC DEFAULT 0, qty INTEGER DEFAULT 1)",
-                "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contact TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS redirects (id INTEGER PRIMARY KEY AUTOINCREMENT, from_url TEXT, to_url TEXT, code INTEGER DEFAULT 301)",
+                "CREATE TABLE IF NOT EXISTS {$p}settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}users (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, created_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}categories (id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT, seo_title TEXT, seo_description TEXT, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}products (id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, sku TEXT, price NUMERIC DEFAULT 0, short_description TEXT, description TEXT, images TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, in_menu INTEGER DEFAULT 0, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}news (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, published_at TEXT, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_name TEXT, phone TEXT, email TEXT, comment TEXT, total NUMERIC DEFAULT 0, status TEXT DEFAULT 'new', created_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, title TEXT, price NUMERIC DEFAULT 0, qty INTEGER DEFAULT 1)",
+                "CREATE TABLE IF NOT EXISTS {$p}messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contact TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}redirects (id INTEGER PRIMARY KEY AUTOINCREMENT, from_url TEXT, to_url TEXT, code INTEGER DEFAULT 301)",
         ];
+}
+
+/** Список существующих таблиц в базе (без системных) */
+function install_existing_tables(PDO $pdo, string $driver): array {
+        $out = [];
+        try {
+                if ($driver === 'sqlite') {
+                        foreach ($pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name") as $r) $out[] = (string)$r[0];
+                } else {
+                        foreach ($pdo->query("SHOW TABLES") as $r) $out[] = (string)reset($r);
+                }
+        } catch (Throwable $ex) { /* база недоступна — не мешаем установке */ }
+        return $out;
 }
 
 // ---------- Демо-картинки (генерируются через GD) ----------
@@ -134,6 +149,8 @@ if (is_post() && !$installed) {
         $values['dbname'] = trim($_POST['dbname'] ?? '');
         $values['user'] = trim($_POST['user'] ?? '');
         $values['pass'] = $_POST['pass'] ?? '';
+        $values['prefix'] = (string)preg_replace('/[^A-Za-z0-9_]/', '', trim($_POST['prefix'] ?? ''));
+        if (strlen($values['prefix']) > 32) $values['prefix'] = substr($values['prefix'], 0, 32);
         $values['site_name'] = trim($_POST['site_name'] ?? '');
         $values['admin_login'] = trim($_POST['admin_login'] ?? '');
         $values['admin_pass'] = $_POST['admin_pass'] ?? '';
@@ -144,6 +161,7 @@ if (is_post() && !$installed) {
         if (strlen($values['admin_pass']) < 6) $errors[] = 'Пароль администратора: минимум 6 символов';
         if ($values['admin_pass'] !== $values['admin_pass2']) $errors[] = 'Пароли не совпадают';
         if ($values['driver'] === 'mysql' && ($values['dbname'] === '' || $values['user'] === '')) $errors[] = 'Заполните имя базы данных и пользователя MySQL';
+        if ($values['prefix'] !== '' && ctype_digit($values['prefix'][0])) $errors[] = 'Префикс таблиц не может начинаться с цифры (разрешены латиница, цифры и «_»).';
 
         if (!$errors) {
                 // пробуем подключиться
@@ -162,11 +180,27 @@ if (is_post() && !$installed) {
                 }
         }
 
+        // в базе уже есть таблицы? Если это наши таблицы — просто продолжаем (установка
+        // идемпотентна). Если чужие — просим явное подтверждение, чтобы не затереть чужую БД.
+        if (!$errors) {
+                $existing = install_existing_tables($pdo, $values['driver']);
+                $ours = array_map(function ($n) use ($values) { return $values['prefix'] . $n; },
+                        ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects']);
+                $foreign = array_values(array_diff($existing, $ours));
+                if ($foreign && empty($_POST['continue_ok'])) {
+                        $show = array_slice($foreign, 0, 6);
+                        $errors[] = 'В выбранной базе уже есть посторонние таблицы (' . implode(', ', $show)
+                                . (count($foreign) > 6 ? ' и др.' : '') . '). '
+                                . 'Существующие данные не удаляются, установщик лишь добавит недостающие таблицы OpenCat. '
+                                . 'Если база ваша — отметьте «Продолжить установку в эту базу» и отправьте форму снова.';
+                }
+        }
+
         if (!$errors) {
                 // пишем config.php
                 $conf = $values['driver'] === 'sqlite'
-                        ? ['driver' => 'sqlite', 'sqlite_path' => 'data/site.sqlite', 'debug' => false]
-                        : ['driver' => 'mysql', 'host' => $values['host'], 'dbname' => $values['dbname'], 'user' => $values['user'], 'pass' => $values['pass'], 'debug' => false];
+                        ? ['driver' => 'sqlite', 'sqlite_path' => 'data/site.sqlite', 'prefix' => $values['prefix'], 'debug' => false]
+                        : ['driver' => 'mysql', 'host' => $values['host'], 'dbname' => $values['dbname'], 'user' => $values['user'], 'pass' => $values['pass'], 'prefix' => $values['prefix'], 'debug' => false];
                 $configPhp = "<?php\n// Конфиг OpenCat — создан установщиком\nreturn " . var_export($conf, true) . ";\n";
                 if (@file_put_contents(ROOT . '/config.php', $configPhp) === false) {
                         $errors[] = 'Не удалось записать config.php — проверьте права на запись в папку сайта';
@@ -175,11 +209,10 @@ if (is_post() && !$installed) {
 
         if (!$errors) {
                 try {
-                        // таблицы (IF NOT EXISTS — чтобы повторный запуск после сбоя не падал)
-                        foreach (install_schema($values['driver']) as $sql) {
-                                if ($values['driver'] === 'mysql' && strpos($sql, 'CREATE TABLE ') === 0) {
-                                        $sql = 'CREATE TABLE IF NOT EXISTS ' . substr($sql, strlen('CREATE TABLE '));
-                                }
+                        $p = $values['prefix'];
+
+                        // таблицы (IF NOT EXISTS — повторный запуск после сбоя не падает)
+                        foreach (install_schema($values['driver'], $p) as $sql) {
                                 $pdo->exec($sql);
                         }
 
@@ -199,14 +232,14 @@ if (is_post() && !$installed) {
                                 'head_code' => '', 'robots_extra' => '',
                         ];
                         $st = $pdo->prepare($values['driver'] === 'sqlite'
-                                ? "INSERT OR IGNORE INTO settings (skey, svalue) VALUES (?,?)"
-                                : "INSERT IGNORE INTO settings (skey, svalue) VALUES (?,?)");
+                                ? "INSERT OR IGNORE INTO {$p}settings (skey, svalue) VALUES (?,?)"
+                                : "INSERT IGNORE INTO {$p}settings (skey, svalue) VALUES (?,?)");
                         foreach ($seed as $k => $v) $st->execute([$k, $v]);
 
                         // администратор (не перезаписываем уже созданного при повторной попытке)
                         $pdo->prepare($values['driver'] === 'sqlite'
-                                ? "INSERT OR IGNORE INTO users (login, pass_hash, created_at) VALUES (?,?,?)"
-                                : "INSERT IGNORE INTO users (login, pass_hash, created_at) VALUES (?,?,?)")
+                                ? "INSERT OR IGNORE INTO {$p}users (login, pass_hash, created_at) VALUES (?,?,?)"
+                                : "INSERT IGNORE INTO {$p}users (login, pass_hash, created_at) VALUES (?,?,?)")
                                 ->execute([$values['admin_login'], password_hash($values['admin_pass'], PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
 
                         // папки и защитные .htaccess нужны ДО генерации демо-картинок
@@ -214,7 +247,7 @@ if (is_post() && !$installed) {
 
                         // демо-контент (только в пустые таблицы — повторный запуск не создаёт дублей)
                         $now = date('Y-m-d H:i:s');
-                        if ((int)$pdo->query("SELECT COUNT(*) FROM categories")->fetchColumn() === 0) {
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM {$p}categories")->fetchColumn() === 0) {
                         $demo = [
                                 // [индекс родителя, title, slug, описание]
                                 [0, 'Электроника', 'elektronika', 'Современные устройства для дома и работы.'],
@@ -225,7 +258,7 @@ if (is_post() && !$installed) {
                         $catIds = [];
                         $catImg = install_demo_image([37, 99, 235], [14, 165, 233], 1);
                         foreach ($demo as $i => $d) {
-                                $pdo->prepare("INSERT INTO categories (parent_id, title, slug, description, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,?,0,1,?,?)")
+                                $pdo->prepare("INSERT INTO {$p}categories (parent_id, title, slug, description, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,?,0,1,?,?)")
                                         ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $i < 2 ? $catImg : null, $now, $now]);
                                 $catIds[$i] = (int)$pdo->lastInsertId();
                         }
@@ -240,28 +273,28 @@ if (is_post() && !$installed) {
                         ];
                         foreach ($prods as $i => $d) {
                                 $img = install_demo_image([16 + $i * 12, 185 - $i * 8, 129 + $i * 21], [250 - $i * 10, 240 - $i * 15, 210 + $i * 5], $i + 2);
-                                $pdo->prepare("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'1',?,?)")
+                                $pdo->prepare("INSERT INTO {$p}products (category_id, title, slug, sku, price, short_description, description, images, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'1',?,?)")
                                         ->execute([$catIds[$d[0]], $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode($img ? [$img] : [], JSON_UNESCAPED_UNICODE), $now, $now]);
                         }
                         }
 
-                        if ((int)$pdo->query("SELECT COUNT(*) FROM pages")->fetchColumn() === 0) {
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM {$p}pages")->fetchColumn() === 0) {
                         $pages = [
                                 ['О компании', 'o-kompanii', '<p>Мы небольшой магазин, который тщательно отбирает товары и отвечает за их качество. Работаем с 2020 года, доставляем по всей стране.</p><h3>Почему нас выбирают</h3><ul><li>Проверенные поставщики и гарантия на весь товар</li><li>Доставка от 1 дня</li><li>Реальные консультации живых людей</li></ul>', 1],
                                 ['Доставка и оплата', 'dostavka-i-oplata', '<h3>Доставка</h3><p>Курьером по городу — на следующий день. В регионы — почтой или транспортной компанией, 3–10 дней.</p><h3>Оплата</h3><p>Картой онлайн при оформлении заказа или наличными курьеру.</p>', 1],
                         ];
                         foreach ($pages as $d) {
-                                $pdo->prepare("INSERT INTO pages (title, slug, content, in_menu, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")
+                                $pdo->prepare("INSERT INTO {$p}pages (title, slug, content, in_menu, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")
                                         ->execute([$d[0], $d[1], $d[2], $d[3], $now, $now]);
                         }
 
-                        if ((int)$pdo->query("SELECT COUNT(*) FROM news")->fetchColumn() === 0) {
+                        if ((int)$pdo->query("SELECT COUNT(*) FROM {$p}news")->fetchColumn() === 0) {
                         $newsItems = [
                                 ['Мы открылись!', 'my-otkrylis', '<p>Сайт запущен! В каталоге уже доступны первые товары, а подписчики получают скидку на первый заказ.</p>'],
                                 ['Новые поступления в разделе «Гаджеты»', 'novye-postupleniya', '<p>Привезли умные лампы, наушники и повербанки. Загляните в раздел «Электроника» — там всё свежее.</p>'],
                         ];
                         foreach ($newsItems as $i => $d) {
-                                $pdo->prepare("INSERT INTO news (title, slug, content, published_at, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")
+                                $pdo->prepare("INSERT INTO {$p}news (title, slug, content, published_at, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")
                                         ->execute([$d[0], $d[1], $d[2], date('Y-m-d 12:00:00', strtotime('-' . $i . ' day')), $now, $now]);
                         }
                         }
@@ -282,6 +315,7 @@ if (is_post() && !$installed) {
                 </head><body><div class="box">
                 <h1>Сайт установлен!</h1>
                 <p>Демо-разделы, товары, страницы и новости созданы — замените их своим контентом.</p>
+                <?php if ($values['prefix'] !== ''): ?><p>Префикс таблиц: <code><?= e($values['prefix']) ?></code> — он записан в <code>config.php</code>.</p><?php endif; ?>
                 <p><a class="btn" href="<?= e(str_replace('/install.php', '/', $_SERVER['SCRIPT_NAME'] ?: '/')) ?>">Открыть сайт</a>
                 <a class="btn" href="admin/login.php">Панель управления</a></p>
                 <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 16px;margin-top:16px">
@@ -366,6 +400,16 @@ button{background:#1d4ed8;color:#fff;border:0;padding:12px 24px;border-radius:8p
                         <label>Пароль</label><input type="password" name="pass" value="">
                         <p class="muted">База будет создана автоматически, если у пользователя есть право CREATE. Таблицы создаются установщиком.</p>
                 </div>
+
+                <label>Префикс таблиц (необязательно)</label>
+                <input name="prefix" value="<?= e($values['prefix']) ?>" placeholder="например oc_" maxlength="32">
+                <p class="muted">Позволяет поставить несколько сайтов в одну базу. Разрешены латиница, цифры и «_», не начинать с цифры.
+                Оставьте пустым для обычных имён (<code>products</code>, <code>pages</code>…).</p>
+
+                <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin-top:16px">
+                        <input type="checkbox" name="continue_ok" value="1" style="width:auto;margin-top:3px" <?= !empty($_POST['continue_ok']) ? 'checked' : '' ?>>
+                        <span>Продолжить установку в эту базу, даже если в ней уже есть таблицы</span>
+                </label>
 
                 <h2>4. Ваш сайт</h2>
                 <label>Название сайта *</label><input name="site_name" value="<?= e($values['site_name']) ?>" required>

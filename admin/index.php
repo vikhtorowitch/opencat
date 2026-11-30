@@ -62,7 +62,7 @@ admin_layout_start('Дашборд', 'index');
 			<a class="btn" href="news.php?a=edit">+ Добавить новость</a>
 		</div>
 		<h2>Состояние сайта</h2>
-		<p class="muted">Кэш страниц: <?= cache_enabled() ? 'включен' : 'выключен' ?> · PHP <?= PHP_VERSION ?> · БД: <?= db_driver() === 'sqlite' ? 'SQLite' : 'MySQL' ?></p>
+		<p class="muted">Кэш страниц: <?= cache_enabled() ? 'включен' : 'выключен' ?> · PHP <?= PHP_VERSION ?> · БД: <?= db_driver() === 'sqlite' ? 'SQLite' : 'MySQL' ?><?php if (db_prefix() !== ''): ?> · префикс таблиц <code><?= e(db_prefix()) ?></code><?php endif; ?></p>
 		<form method="post" action="settings.php?a=clearcache">
 			<input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 			<button class="btn" type="submit">Очистить кэш сайта</button>
