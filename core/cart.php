@@ -15,14 +15,14 @@ function cart_touch(): void {
 function cart_add(int $pid, int $qty = 1): void {
 	cart_touch();
 	$cur = cart_raw();
-	$cur[$pid] = ($cur[$pid] ?? 0) + max(1, $qty);
+	$cur[$pid] = min(999, ($cur[$pid] ?? 0) + max(1, min(999, $qty)));
 	$_SESSION['cart'] = $cur;
 }
 
 function cart_set_qty(int $pid, int $qty): void {
 	$cur = cart_raw();
 	if ($qty <= 0) unset($cur[$pid]);
-	else $cur[$pid] = $qty;
+	else $cur[$pid] = min(999, $qty);
 	$_SESSION['cart'] = $cur;
 }
 

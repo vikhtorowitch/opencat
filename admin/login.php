@@ -8,25 +8,28 @@ if (!empty($_SESSION['admin_id'])) {
 }
 
 $err = '';
-$lockUntil = (int)($_SESSION['login_lock'] ?? 0);
+$ip = client_ip();
+$rlKey = 'login:' . $ip;
+$locked = rate_state($rlKey, 900) >= 10 || (int)($_SESSION['login_lock'] ?? 0) > time();
 
 if (is_post()) {
 	check_csrf();
-	if ($lockUntil > time()) {
-		$err = 'Слишком много неудачных попыток. Подождите ' . ceil(($lockUntil - time()) / 60) . ' мин.';
+	if ($locked) {
+		$err = 'Слишком много неудачных попыток. Попробуйте через несколько минут.';
 	} else {
 		$u = q1("SELECT * FROM users WHERE login=?", [trim($_POST['login'] ?? '')]);
 		if ($u && password_verify($_POST['pass'] ?? '', $u['pass_hash'])) {
 			session_regenerate_id(true);
 			$_SESSION['admin_id'] = (int)$u['id'];
 			unset($_SESSION['login_fails'], $_SESSION['login_lock']);
+			rate_reset($rlKey);
 			header('Location: index.php');
 			exit;
 		}
+		rate_state($rlKey, 900, true);
 		$fails = (int)($_SESSION['login_fails'] ?? 0) + 1;
 		$_SESSION['login_fails'] = $fails;
 		if ($fails >= 5) $_SESSION['login_lock'] = time() + 600;
-		usleep(500000);
 		$err = 'Неверный логин или пароль.';
 	}
 }
@@ -36,7 +39,7 @@ if (is_post()) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Вход — <?= e(setting('site_name')) ?></title>
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=<?= (int)(@filemtime(__DIR__ . '/admin.css') ?: 1) ?>">
 </head>
 <body class="login-body">
 <form method="post" class="login-box">

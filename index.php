@@ -22,27 +22,44 @@ require ROOT . '/core/cart.php';
 require ROOT . '/core/seo.php';
 require ROOT . '/core/render.php';
 
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/']);
+$secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $secureCookie]);
 session_start();
+
+// 301-нормализация URL (слеш, регистр, page=1) — до чтения настроек и кэша
+normalize_request();
+
 load_settings();
 
 $GLOBALS['nocache'] = false;
 $path = current_path();
 
-// Редиректы из админки
-if ($path !== '/' && $path !== '/install.php') apply_redirects();
-
 $qs = $_SERVER['QUERY_STRING'] ?? '';
 $cacheKey = $path . ($qs !== '' ? '?' . $qs : '');
+
+// Кэшируем только «чистые» URL и постраничную навигацию (?page=N).
+// Любые прочие query-параметры (utm, поиск и т.п.) кэш отключают — иначе кэш неограниченно растёт.
+$qsCacheable = true;
+if ($qs !== '') {
+	parse_str($qs, $qp);
+	foreach (array_keys($qp) as $k) {
+		if ($k !== 'page') { $qsCacheable = false; break; }
+	}
+}
+
 $mayCache = cache_enabled()
 	&& $_SERVER['REQUEST_METHOD'] === 'GET'
 	&& empty($_COOKIE['cart_id'])
-	&& empty($_SESSION['flash']);
+	&& empty($_SESSION['flash'])
+	&& $qsCacheable;
 
 if ($mayCache) {
 	$hit = cache_get($cacheKey);
 	if ($hit !== null) { echo $hit; exit; }
 }
+
+// Редиректы из админки — только когда кэша нет (на изменение редиректов кэш чистится)
+if ($path !== '/' && $path !== '/install.php') apply_redirects();
 
 ob_start();
 route_dispatch($path);
@@ -50,5 +67,6 @@ $out = ob_get_clean();
 
 if ($mayCache && !$GLOBALS['nocache'] && http_response_code() === 200) {
 	cache_set($cacheKey, $out);
+	if (mt_rand(1, 50) === 1) cache_gc();
 }
 echo $out;

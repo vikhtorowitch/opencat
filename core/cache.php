@@ -22,4 +22,33 @@ function cache_set(string $key, string $html): void {
 /** Полная очистка кэша (вызывается после любого сохранения в админке) */
 function cache_clear(): void {
 	foreach (glob(ROOT . '/cache/pages/*.html') ?: [] as $f) @unlink($f);
+	@unlink(ROOT . '/cache/sitemap.xml');
+	// сброс кэша настроек: важно после восстановления БД из SQL-дампа
+	@unlink(ROOT . '/cache/settings.php');
+}
+
+/**
+ * Обслуживание кэша: удаляет просроченные страницы и ограничивает их количество.
+ * Вызывается изредка (вероятностно), чтобы не делать glob на каждый запрос.
+ */
+function cache_gc(int $max = 2000): void {
+	$dir = ROOT . '/cache/pages';
+	if (!is_dir($dir)) return;
+	$ttl = max(60, (int)setting('cache_ttl', '3600'));
+	$now = time();
+	$kept = [];
+	foreach (glob($dir . '/*.html') ?: [] as $f) {
+		$m = @filemtime($f);
+		if ($m === false) continue;
+		if ($m < $now - $ttl) { @unlink($f); continue; }
+		$kept[$f] = $m;
+	}
+	if (count($kept) > $max) {
+		asort($kept); // от старых к новым
+		$excess = count($kept) - $max;
+		foreach (array_keys($kept) as $f) {
+			if ($excess-- <= 0) break;
+			@unlink($f);
+		}
+	}
 }

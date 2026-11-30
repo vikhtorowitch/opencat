@@ -22,7 +22,11 @@ if (is_post()) {
 	}
 }
 
-$rows = q("SELECT * FROM messages ORDER BY is_read, id DESC");
+$page = max(1, (int)($_GET['page'] ?? 1));
+$per = 30;
+$total = (int)qv("SELECT COUNT(*) FROM messages");
+$offset = ($page - 1) * $per;
+$rows = q("SELECT * FROM messages ORDER BY is_read, id DESC LIMIT $per OFFSET $offset");
 admin_layout_start('Сообщения с сайта', 'messages');
 ?>
 <div class="panel">
@@ -60,4 +64,5 @@ admin_layout_start('Сообщения с сайта', 'messages');
 		</tbody>
 	</table>
 </div>
+<?= admin_pager($total, $page, $per, 'messages.php') ?>
 <?php admin_layout_end(); ?>

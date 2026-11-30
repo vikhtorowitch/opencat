@@ -79,7 +79,7 @@ if ($a === 'edit'):
                 <div class="ta-l mt-10">
                         <button class="btn btn-pri" type="submit">Сохранить файл</button>
                         <a class="btn" href="templates.php">Назад</a>
-                        <a class="btn" href="<?= e(root_base() . '/' . $p) ?>" target="_blank">Открыть на сайте</a>
+                        <?php if (substr($p, 0, 7) === 'assets/'): ?><a class="btn" href="<?= e(root_base() . '/' . $p) ?>" target="_blank">Открыть на сайте</a><?php endif; ?>
                 </div>
         </form>
 </div>

@@ -7,12 +7,19 @@ function ctx(?string $title, ?string $desc = null, string $canonicalPath = '', s
         $desc = (string)$desc;
         $CTX = [
                 'title'    => ($title !== '' && $title !== null) ? $title : setting('site_name'),
-                'desc'     => $desc !== '' ? $desc : excerpt(setting('meta_desc_default'), 160),
+                'desc'     => $desc,
                 'canonical'=> canonical_url($canonicalPath !== '' ? $canonicalPath : current_path()),
                 'og_type'  => $ogType,
                 'og_image' => $ogImage ? img_abs((string)$ogImage) : '',
+                'robots'   => '',
                 'jsonld'   => [],
         ];
+}
+
+/** Пометить текущую страницу для поисковиков как noindex */
+function ctx_noindex(string $directive = 'noindex,follow'): void {
+        global $CTX;
+        if (!empty($CTX)) $CTX['robots'] = $directive;
 }
 
 /** Добавить JSON-LD объект на страницу */
@@ -44,11 +51,19 @@ function apply_redirects(): void {
         } catch (Throwable $e) { /* таблицы ещё нет — пропускаем */ }
 }
 
-/** sitemap.xml — все активные разделы, товары, страницы, новости */
+/** sitemap.xml — все активные разделы, товары, страницы, новости (с файловым кэшем) */
 function render_sitemap(): void {
         global $nocache;
         $nocache = true;
         header('Content-Type: application/xml; charset=utf-8');
+
+        $f = ROOT . '/cache/sitemap.xml';
+        $ttl = max(300, (int)setting('cache_ttl', '3600'));
+        if (is_file($f) && @filemtime($f) > time() - $ttl) {
+                readfile($f);
+                return;
+        }
+
         $today = date('Y-m-d');
         $urls = [['loc' => canonical_url('/'), 'lastmod' => $today, 'pri' => '1.0']];
 
@@ -66,12 +81,15 @@ function render_sitemap(): void {
                 $urls[] = ['loc' => canonical_url('/news/' . $n['slug']), 'lastmod' => $d, 'pri' => '0.6'];
         }
 
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         foreach ($urls as $u) {
-                echo '  <url><loc>' . e($u['loc']) . '</loc><lastmod>' . e($u['lastmod']) . '</lastmod><priority>' . $u['pri'] . '</priority></url>' . "\n";
+                $xml .= '  <url><loc>' . e($u['loc']) . '</loc><lastmod>' . e($u['lastmod']) . '</lastmod><priority>' . $u['pri'] . '</priority></url>' . "\n";
         }
-        echo '</urlset>';
+        $xml .= '</urlset>';
+
+        if (is_dir(ROOT . '/cache') && is_writable(ROOT . '/cache')) @file_put_contents($f, $xml, LOCK_EX);
+        echo $xml;
 }
 
 /** robots.txt */
@@ -83,7 +101,9 @@ function render_robots(): void {
         echo "Disallow: /admin/\n";
         echo "Disallow: /cart\n";
         echo "Disallow: /search\n";
-        echo "Host: " . preg_replace('#^https?://#', '', site_url()) . "\n";
+        $host = preg_replace('#^https?://#', '', site_url());
+        $host = explode('/', $host)[0];
+        if ($host !== '') echo "Host: " . $host . "\n";
         echo "Sitemap: " . site_url() . "/sitemap.xml\n";
         echo setting('robots_extra');
 }

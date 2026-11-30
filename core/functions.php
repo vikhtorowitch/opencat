@@ -20,12 +20,39 @@ function redirect(string $to): void {
 
 // ---------- Настройки ----------
 
+/**
+ * Настройки дополнительно кэшируются в PHP-файл (cache/settings.php).
+ * Благодаря этому страницы из файлового кэша отдаются без единого запроса к БД.
+ */
+function settings_cache_file(): string {
+	return ROOT . '/cache/settings.php';
+}
+
+/** Атомарно записать кэш настроек (если папка cache доступна на запись) */
+function settings_cache_write(array $data): void {
+	$f = settings_cache_file();
+	$dir = dirname($f);
+	if (!is_dir($dir) || !is_writable($dir)) return;
+	$php = "<?php\n// Кэш настроек OpenCat — генерируется автоматически, не редактировать вручную\nreturn " . var_export($data, true) . ";\n";
+	$tmp = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
+	if (@file_put_contents($tmp, $php, LOCK_EX) !== false) {
+		if (!@rename($tmp, $f)) @unlink($tmp);
+	}
+}
+
 function load_settings(): void {
 	global $S;
+	$f = settings_cache_file();
+	if (is_file($f)) {
+		$data = @include $f;
+		if (is_array($data)) { $S = $data; return; }
+	}
 	$S = [];
+	$ok = true;
 	try {
 		foreach (q("SELECT skey, svalue FROM settings") as $r) $S[$r['skey']] = $r['svalue'];
-	} catch (Throwable $e) { $S = []; }
+	} catch (Throwable $e) { $S = []; $ok = false; }
+	if ($ok) settings_cache_write($S);
 }
 
 function setting(string $k, string $d = ''): string {
@@ -38,6 +65,7 @@ function setting_save(string $k, string $v): void {
 	$S[$k] = $v;
 	q("DELETE FROM settings WHERE skey=?", [$k]);
 	q("INSERT INTO settings (skey, svalue) VALUES (?,?)", [$k, $v]);
+	settings_cache_write($S);
 }
 
 // ---------- URL ----------
@@ -90,6 +118,45 @@ function current_path(): string {
 	if ($b && strpos($p, $b) === 0) $p = substr($p, strlen($b));
 	$p = rtrim($p, '/');
 	return $p === '' ? '/' : $p;
+}
+
+/**
+ * 301-нормализация URL (только GET/HEAD):
+ *  - убирает хвостовой слеш (/catalog/x/ → /catalog/x);
+ *  - приводит путь к нижнему регистру;
+ *  - выкидывает ?page=1 (чтобы страница не дублировалась).
+ * Это устраняет дубли для поисковиков.
+ */
+function normalize_request(): void {
+	$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+	if ($method !== 'GET' && $method !== 'HEAD') return;
+	$parts = parse_url($_SERVER['REQUEST_URI'] ?? '/');
+	$path = $parts['path'] ?? '/';
+	$qs = $parts['query'] ?? '';
+
+	$b = base();
+	$rest = $path;
+	if ($b !== '' && strpos($path, $b) === 0) $rest = substr($path, strlen($b));
+
+	$newRest = $rest;
+	if ($newRest !== '' && $newRest !== '/' && substr($newRest, -1) === '/') $newRest = rtrim($newRest, '/');
+	$newRest = mb_strtolower($newRest, 'UTF-8');
+
+	$newQs = $qs;
+	if ($qs !== '') {
+		parse_str($qs, $pp);
+		if (isset($pp['page']) && (string)$pp['page'] === '1') {
+			unset($pp['page']);
+			$newQs = http_build_query($pp);
+		}
+	}
+
+	$newPath = $b . $newRest;
+	if ($newPath === '') $newPath = '/';
+	if ($newPath !== $path || $newQs !== $qs) {
+		header('Location: ' . $newPath . ($newQs !== '' ? '?' . $newQs : ''), true, 301);
+		exit;
+	}
 }
 
 // ---------- Slug / ЧПУ ----------
@@ -253,6 +320,52 @@ function menu_items(): array {
 	return $items;
 }
 
+// ---------- Ограничение частоты (антиспам / антиперебор) ----------
+
+function client_ip(): string {
+	$ip = $_SERVER['REMOTE_ADDR'] ?? '';
+	return is_string($ip) ? $ip : '';
+}
+
+/**
+ * Состояние скользящего окна rate-limit для ключа.
+ * $add = true — учесть текущую попытку. Хранится в data/rl (папка закрыта от веба).
+ * Если писать некуда — fail open (не блокируем сайт).
+ */
+function rate_state(string $key, int $window, bool $add = false): int {
+	$dir = ROOT . '/data/rl';
+	if (!is_dir($dir)) @mkdir($dir, 0755, true);
+	if (!is_dir($dir) || !is_writable($dir)) return 0;
+	$f = $dir . '/' . sha1($key) . '.json';
+	$now = time();
+	$ts = [];
+	if (is_file($f)) {
+		$a = json_decode((string)@file_get_contents($f), true);
+		if (is_array($a)) $ts = $a;
+	}
+	$ts = array_values(array_filter($ts, fn($t) => is_numeric($t) && (int)$t > $now - $window));
+	if ($add) {
+		$ts[] = $now;
+		@file_put_contents($f, json_encode($ts), LOCK_EX);
+		if (mt_rand(1, 50) === 1) { // редкая уборка старых файлов
+			foreach (glob($dir . '/*.json') ?: [] as $old) {
+				if (@filemtime($old) < $now - 86400) @unlink($old);
+			}
+		}
+	}
+	return count($ts);
+}
+
+/** true — запрос разрешён (и учитывается), false — лимит превышен */
+function rate_limit(string $key, int $limit, int $window): bool {
+	return rate_state($key, $window, true) <= $limit;
+}
+
+/** Сбросить счётчик (например, после успешного входа) */
+function rate_reset(string $key): void {
+	@unlink(ROOT . '/data/rl/' . sha1($key) . '.json');
+}
+
 // ---------- Форматирование ----------
 
 function money($n): string {
@@ -324,8 +437,10 @@ function paginate(int $total, int $page, int $perPage, string $path, array $para
 			if ($i === 4) $html .= '<span class="pg-dots">…</span>';
 			continue;
 		}
-		$params['page'] = $i;
-		$qs = http_build_query($params);
+		$p = $params;
+		$p['page'] = $i;
+		if ($i === 1) unset($p['page']); // стр.1 — это чистый URL без ?page=1
+		$qs = http_build_query($p);
 		if ($i === $page) $html .= '<span class="pg-cur" aria-current="page">' . $i . '</span>';
 		else $html .= '<a href="' . e(url($path) . ($qs ? '?' . $qs : '')) . '">' . $i . '</a>';
 	}
@@ -335,14 +450,19 @@ function paginate(int $total, int $page, int $perPage, string $path, array $para
 // ---------- Очистка HTML (для WYSIWYG-контента) ----------
 
 function sanitize_html(string $html): string {
-	// целиком вырезаем script/style
+	// целиком вырезаем script/style вместе с содержимым
 	$html = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $html);
 	$allowed = '<p><br><b><strong><i><em><u><s><ul><ol><li><a><img><h1><h2><h3><h4>'
 		. '<blockquote><table><thead><tbody><tr><td><th><figure><figcaption><span><div><code><pre><hr><sub><sup><small><mark>';
 	$html = strip_tags($html, $allowed);
-	// обработчики событий
-	$html = preg_replace('/\son\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
-	// javascript:/vbscript: в href/src
-	$html = preg_replace('/\s(href|src)\s*=\s*(["\'])\s*(javascript|vbscript)\s*:[^"\']*\2/i', ' $1=""', $html);
+	// удаляем опасные атрибуты: обработчики событий, стили, srcdoc, formaction, xlink:href
+	$html = preg_replace('/\s(?:on\w+|style|srcdoc|formaction|xlink:href)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+	// нейтрализуем javascript:/vbscript:/data: в href/src — с учётом кавычек, сущностей и пробелов
+	$html = preg_replace_callback('/\s(href|src)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]*))/i', function ($m) {
+		$val = (isset($m[3]) && $m[3] !== '') ? $m[3] : ((isset($m[4]) && $m[4] !== '') ? $m[4] : ($m[5] ?? ''));
+		$norm = strtolower(preg_replace('/[\x00-\x20\x7f]+/', '', html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+		if ($norm !== '' && preg_match('#^(javascript|vbscript|data):#', $norm)) return ' ' . $m[1] . '=""';
+		return $m[0];
+	}, $html);
 	return $html;
 }

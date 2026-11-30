@@ -25,6 +25,7 @@ function db(): PDO {
 			if (!is_dir($dir)) @mkdir($dir, 0755, true);
 			$pdo = new PDO('sqlite:' . $file);
 			$pdo->exec('PRAGMA journal_mode = WAL');
+			$pdo->exec('PRAGMA busy_timeout = 5000');
 		} else {
 			$dsn = 'mysql:host=' . ($c['host'] ?? 'localhost') . ';dbname=' . ($c['dbname'] ?? '') . ';charset=utf8mb4';
 			$pdo = new PDO($dsn, $c['user'] ?? '', $c['pass'] ?? '');

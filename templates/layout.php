@@ -6,17 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($CTX['title']) ?></title>
 <?php if ($CTX['desc']): ?><meta name="description" content="<?= e($CTX['desc']) ?>"><?php endif; ?>
-<link rel="canonical" href="<?= e($CTX['canonical']) ?>">
+<?php if (!empty($CTX['robots'])): ?><meta name="robots" content="<?= e($CTX['robots']) ?>"><?php endif; ?>
+<?php if (!empty($CTX['canonical'])): ?><link rel="canonical" href="<?= e($CTX['canonical']) ?>"><?php endif; ?>
 <meta property="og:site_name" content="<?= e(setting('site_name')) ?>">
 <meta property="og:title" content="<?= e($CTX['title']) ?>">
 <?php if ($CTX['desc']): ?><meta property="og:description" content="<?= e($CTX['desc']) ?>"><?php endif; ?>
 <meta property="og:type" content="<?= e($CTX['og_type']) ?>">
-<meta property="og:url" content="<?= e($CTX['canonical']) ?>">
+<?php if (!empty($CTX['canonical'])): ?><meta property="og:url" content="<?= e($CTX['canonical']) ?>"><?php endif; ?>
 <?php if ($CTX['og_image']): ?><meta property="og:image" content="<?= e($CTX['og_image']) ?>"><?php endif; ?>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563eb'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='bold' text-anchor='middle' fill='white' font-family='Arial'%3EO%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="<?= e(url('/assets/style.css')) ?>">
-<?php foreach ($CTX['jsonld'] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+<link rel="stylesheet" href="<?= e(url('/assets/style.css')) ?>?v=<?= (int)(@filemtime(ROOT . '/assets/style.css') ?: 1) ?>">
+<?php foreach ($CTX['jsonld'] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <?php endforeach; ?>
 <?= setting('head_code') ?>
 </head>

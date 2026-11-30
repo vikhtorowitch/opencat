@@ -26,6 +26,27 @@ if (is_post()) {
 	}
 }
 
+if ($a === 'export') {
+	header('Content-Type: text/csv; charset=utf-8');
+	header('Content-Disposition: attachment; filename="orders-' . date('Ymd-His') . '.csv"');
+	$clean = function ($v): string {
+		$v = (string)$v;
+		return preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v; // защита от CSV-инъекций
+	};
+	$out = fopen('php://output', 'w');
+	fwrite($out, "\xEF\xBB\xBF"); // BOM, чтобы Excel видел UTF-8
+	fputcsv($out, ['№', 'Дата', 'Клиент', 'Телефон', 'E-mail', 'Сумма', 'Статус', 'Комментарий']);
+	foreach (q("SELECT * FROM orders ORDER BY id DESC") as $o) {
+		fputcsv($out, [
+			(int)$o['id'], $clean($o['created_at']), $clean($o['customer_name']), $clean($o['phone']),
+			$clean($o['email']), number_format((float)$o['total'], 2, '.', ''),
+			$clean($statusLabels[$o['status']] ?? $o['status']), $clean($o['comment']),
+		]);
+	}
+	fclose($out);
+	exit;
+}
+
 admin_layout_start('Заказы', 'orders');
 
 if ($a === 'view' && $id):
@@ -99,6 +120,7 @@ if ($a === 'view' && $id):
 		<?php endforeach; ?>
 	</select>
 	<span class="muted">Всего заказов: <?= $total ?></span>
+	<a class="btn" href="orders.php?a=export">Экспорт CSV</a>
 </div>
 <div class="panel">
 	<table>

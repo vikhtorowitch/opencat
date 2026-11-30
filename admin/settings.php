@@ -77,7 +77,7 @@ admin_layout_start('Настройки сайта', 'settings');
 		<div class="panel">
 			<h2>SEO по умолчанию</h2>
 			<label>Шаблон title страниц <input name="meta_title_tpl" value="<?= e(setting('meta_title_tpl', '{title} — {site}')) ?>"> <span class="muted">{title} — название страницы, {site} — название сайта</span></label>
-			<label>Description по умолчанию <textarea name="meta_desc_default" rows="2"><?= e(setting('meta_desc_default')) ?></textarea> <span class="muted">если у страницы нет своего описания, используется начало её текста</span></label>
+			<label>Description по умолчанию (главная) <textarea name="meta_desc_default" rows="2"><?= e(setting('meta_desc_default')) ?></textarea> <span class="muted">используется на главной, если у неё нет своего описания; на остальных страницах описание берётся из их текста</span></label>
 			<label>Дополнительные строки для robots.txt <textarea name="robots_extra" rows="2"><?= e(setting('robots_extra')) ?></textarea></label>
 		</div>
 	</div>

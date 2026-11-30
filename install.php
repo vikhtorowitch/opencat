@@ -37,7 +37,7 @@ function install_dirs(): array {
         }
         // защитные .htaccess
         $deny = "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
-        foreach (['core', 'data', 'cache', 'backups'] as $d) {
+        foreach (['core', 'data', 'cache', 'backups', 'templates'] as $d) {
                 $f = ROOT . '/' . $d . '/.htaccess';
                 if (!is_file($f)) @file_put_contents($f, $deny);
         }
@@ -235,6 +235,7 @@ if (is_post() && !$installed) {
 
                         install_dirs();
                         cache_clear();
+                        @unlink(ROOT . '/cache/settings.php');
                 } catch (Throwable $ex) {
                         $errors[] = 'Ошибка при создании БД: ' . $ex->getMessage();
                         @unlink(ROOT . '/config.php');

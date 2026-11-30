@@ -80,17 +80,21 @@ function render_home(): void {
                 '@type' => 'WebSite',
                 'name' => setting('site_name'),
                 'url' => canonical_url('/'),
+                'inLanguage' => 'ru-RU',
         ]);
         if (setting('site_name') !== '') {
-                ctx_jsonld([
+                $org = [
                         '@context' => 'https://schema.org',
                         '@type' => 'Organization',
                         'name' => setting('site_name'),
                         'url' => canonical_url('/'),
-                        'phone' => setting('phone') ?: null,
-                        'email' => setting('email') ?: null,
-                        'address' => setting('address') ?: null,
-                ]);
+                ];
+                $cp = ['@type' => 'ContactPoint', 'contactType' => 'customer service'];
+                if (setting('phone') !== '') $cp['telephone'] = setting('phone');
+                if (setting('email') !== '') $cp['email'] = setting('email');
+                if (count($cp) > 2) $org['contactPoint'] = $cp;
+                if (setting('address') !== '') $org['address'] = ['@type' => 'PostalAddress', 'streetAddress' => setting('address')];
+                ctx_jsonld($org);
         }
         $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY id DESC LIMIT 8");
         view('home', ['products' => $products]);
@@ -121,6 +125,8 @@ function render_category(array $cat): void {
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $per = max(1, (int)setting('per_page', '12'));
         $total = (int)qv("SELECT COUNT(*) FROM products WHERE is_active=1 AND category_id IN ($ph)", $ids);
+        $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
+        if ($page > 1 && $page > $totalPages) { render_404(); return; }
         $offset = ($page - 1) * $per;
         $products = q("SELECT * FROM products WHERE is_active=1 AND category_id IN ($ph) ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $ids);
 
@@ -140,13 +146,11 @@ function render_product(array $p): void {
                 return $c;
         })());
 
-        ctx_jsonld([
+        $ld = [
                 '@context' => 'https://schema.org',
                 '@type' => 'Product',
                 'name' => $p['title'],
                 'description' => excerpt($p['description'] ?: $p['short_description'], 300),
-                'sku' => $p['sku'],
-                'image' => array_map('img_abs', $imgs),
                 'offers' => [
                         '@type' => 'Offer',
                         'price' => number_format((float)$p['price'], 2, '.', ''),
@@ -154,7 +158,11 @@ function render_product(array $p): void {
                         'availability' => 'https://schema.org/InStock',
                         'url' => canonical_url($path),
                 ],
-        ]);
+        ];
+        $ldImages = array_values(array_filter(array_map('img_abs', $imgs)));
+        if ($ldImages) $ld['image'] = $ldImages;
+        if (!empty($p['sku'])) $ld['sku'] = $p['sku'];
+        ctx_jsonld($ld);
 
         $related = [];
         $cid = (int)$p['category_id'];
@@ -182,6 +190,8 @@ function render_news_list(): void {
         $page = max(1, (int)($_GET['page'] ?? 1));
         $per = 10;
         $total = (int)qv("SELECT COUNT(*) FROM news WHERE is_active=1");
+        $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
+        if ($page > 1 && $page > $totalPages) { render_404(); return; }
         $offset = ($page - 1) * $per;
         $items = q("SELECT * FROM news WHERE is_active=1 ORDER BY published_at DESC, id DESC LIMIT $per OFFSET $offset");
         ctx(title_of('Новости'), '', '/news' . ($page > 1 ? '?page=' . $page : ''));
@@ -198,6 +208,8 @@ function render_news_item(string $slug): void {
 }
 
 function render_search(string $qs): void {
+        global $nocache;
+        $nocache = true;
         $qs = trim($qs);
         $results = [];
         if ($qs !== '') {
@@ -205,6 +217,7 @@ function render_search(string $qs): void {
                 $results = q("SELECT * FROM products WHERE is_active=1 AND (title LIKE ? OR short_description LIKE ? OR description LIKE ?) ORDER BY id DESC LIMIT 60", [$like, $like, $like])->fetchAll();
         }
         ctx(title_of('Поиск: «' . $qs . '»'), '', '/search' . ($qs !== '' ? '?q=' . rawurlencode($qs) : ''));
+        ctx_noindex('noindex,follow');
         view('search', ['q' => $qs, 'results' => $results]);
 }
 
@@ -222,6 +235,7 @@ function render_contacts(): void {
                 if ($hp !== '') $errors[] = 'Сообщение не отправлено.';
                 elseif (time() - $ts < 3) $errors[] = 'Слишком быстро — попробуйте ещё раз.';
                 elseif ($name === '' || $contact === '' || $msg === '') $errors[] = 'Заполните все поля.';
+                elseif (!rate_limit('contact:' . client_ip(), 5, 600)) $errors[] = 'Слишком много сообщений. Попробуйте позже.';
                 else {
                         q("INSERT INTO messages (name, contact, message, created_at) VALUES (?,?,?,?)", [$name, $contact, $msg, now()]);
                         $to = setting('notify_email', setting('email'));
@@ -243,6 +257,8 @@ function render_404(): void {
         $nocache = true;
         http_response_code(404);
         ctx(title_of('Страница не найдена'), '', '/404');
+        ctx_noindex('noindex,follow');
+        if (!empty($GLOBALS['CTX'])) $GLOBALS['CTX']['canonical'] = '';
         view('404');
 }
 
@@ -262,7 +278,13 @@ function route_cart(array $segs): void {
                                 cart_add($id, $qty);
                                 flash('Товар добавлен в корзину.');
                         }
-                        redirect($_POST['back'] ?? url('/cart'));
+                        // только внутренний путь — защита от open redirect
+                        $back = (string)($_POST['back'] ?? '');
+                        if ($back === '' || $back[0] !== '/' || substr($back, 0, 2) === '//'
+                                || strpos($back, '\\') !== false || strpos($back, "\n") !== false || strpos($back, "\r") !== false) {
+                                $back = '/cart';
+                        }
+                        redirect(url($back));
                 }
                 if ($act === 'update') {
                         foreach ((array)($_POST['qty'] ?? []) as $pid => $qty) cart_set_qty((int)$pid, (int)$qty);
@@ -278,6 +300,7 @@ function route_cart(array $segs): void {
 
         $done = (int)($_GET['done'] ?? 0);
         ctx(title_of('Корзина'), '', '/cart');
+        ctx_noindex('noindex,follow');
         view('cart', ['items' => cart_items(), 'total' => cart_total(), 'done' => $done]);
 }
 
@@ -294,14 +317,27 @@ function cart_checkout(): void {
                 flash('Укажите имя и телефон или e-mail.', 'err');
                 redirect(url('/cart'));
         }
+        if (!rate_limit('order:' . client_ip(), 10, 600)) {
+                flash('Слишком много попыток оформления. Попробуйте позже.', 'err');
+                redirect(url('/cart'));
+        }
 
         $total = cart_total();
-        q("INSERT INTO orders (customer_name, phone, email, comment, total, status, created_at) VALUES (?,?,?,?,?,'new',?)",
-                [$name, $phone, $email, $comment, $total, now()]);
-        $oid = (int)last_id();
-        foreach ($items as $i) {
-                q("INSERT INTO order_items (order_id, product_id, title, price, qty) VALUES (?,?,?,?,?)",
-                        [$oid, (int)$i['id'], $i['title'], $i['price'], $i['qty']]);
+        $pdo = db();
+        try {
+                $pdo->beginTransaction();
+                q("INSERT INTO orders (customer_name, phone, email, comment, total, status, created_at) VALUES (?,?,?,?,?,'new',?)",
+                        [$name, $phone, $email, $comment, $total, now()]);
+                $oid = (int)last_id();
+                foreach ($items as $i) {
+                        q("INSERT INTO order_items (order_id, product_id, title, price, qty) VALUES (?,?,?,?,?)",
+                                [$oid, (int)$i['id'], $i['title'], $i['price'], $i['qty']]);
+                }
+                $pdo->commit();
+        } catch (Throwable $ex) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                flash('Не удалось оформить заказ. Попробуйте ещё раз.', 'err');
+                redirect(url('/cart'));
         }
 
         $to = setting('notify_email', setting('email'));

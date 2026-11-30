@@ -47,6 +47,16 @@ function backup_send(string $path, string $mime): void {
 	exit;
 }
 
+// Скачивание ранее созданного бэкапа (папка backups/ закрыта от прямого доступа)
+if ($a === 'get') {
+	$name = basename((string)($_GET['file'] ?? ''));
+	if (!preg_match('#^[A-Za-z0-9._\-]+$#', $name) || !is_file(ROOT . '/backups/' . $name)) {
+		http_response_code(404);
+		exit('Файл не найден');
+	}
+	backup_send(ROOT . '/backups/' . $name, substr($name, -4) === '.zip' ? 'application/zip' : 'application/sql');
+}
+
 if (is_post()) {
 	check_csrf();
 	if ($a === 'dump') {
@@ -109,7 +119,7 @@ usort($baks, fn($x, $y) => filemtime($y) - filemtime($x));
 		<?php foreach ($baks as $f):
 			$name = basename($f); ?>
 		<tr>
-			<td><a href="<?= e(root_base() . '/backups/' . $name) ?>" download><code><?= e($name) ?></code></a></td>
+			<td><a href="backup.php?a=get&file=<?= rawurlencode($name) ?>"><code><?= e($name) ?></code></a></td>
 			<td class="muted"><?= number_format(filesize($f) / 1024, 1) ?> КБ</td>
 			<td class="muted"><?= date('d.m.Y H:i', filemtime($f)) ?></td>
 			<td class="ta-r">

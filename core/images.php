@@ -35,6 +35,22 @@ function imagewebp_safe($im, string $path, int $quality): bool {
 	return function_exists('imagewebp') ? @imagewebp($im, $path, $quality) : false;
 }
 
+/** Повернуть JPEG по EXIF-ориентации (если есть расширение exif) */
+function img_apply_orientation($im, string $file, int $type) {
+	if ($type !== IMAGETYPE_JPEG || !function_exists('exif_read_data')) return $im;
+	$exif = @exif_read_data($file);
+	$o = (int)($exif['Orientation'] ?? 0);
+	if ($o < 2) return $im;
+	$deg = [2 => 0, 3 => 180, 4 => 180, 5 => 90, 6 => 90, 7 => 270, 8 => 270][$o] ?? 0;
+	$flip = in_array($o, [2, 4, 5, 7], true);
+	if ($deg !== 0) {
+		$r = @imagerotate($im, $deg, 0);
+		if ($r) { imagedestroy($im); $im = $r; }
+	}
+	if ($flip && function_exists('imageflip')) @imageflip($im, IMG_FLIP_HORIZONTAL);
+	return $im;
+}
+
 /**
  * Обработка загруженного файла:
  * большой вариант до 1600px, миниатюра до 400px, WebP-копии обоих.
@@ -42,8 +58,16 @@ function imagewebp_safe($im, string $path, int $quality): bool {
  */
 function img_process(string $tmp, int $maxMain = 1600, int $maxThumb = 400): ?string {
 	if (!img_allowed($tmp)) return null;
+	if (@filesize($tmp) > 20 * 1024 * 1024) return null; // защита от гигантских файлов
+
+	// проверяем размеры ДО декодирования — иначе «бомба декомпрессии» съест память
+	$info = @getimagesize($tmp);
+	if (!$info || (int)$info[0] < 1 || (int)$info[1] < 1) return null;
+	if ((int)$info[0] * (int)$info[1] > 16000000 || (int)$info[0] > 8000 || (int)$info[1] > 8000) return null;
+
 	$im = img_load($tmp);
 	if (!$im) return null;
+	$im = img_apply_orientation($im, $tmp, (int)$info[2]);
 
 	$name = date('Ymd') . '-' . bin2hex(random_bytes(5));
 	$dir = ROOT . '/uploads';
