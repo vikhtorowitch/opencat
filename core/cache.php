@@ -1,0 +1,25 @@
+<?php
+// OpenCat — файловый кэш страниц (для слабого хостинга)
+
+function cache_enabled(): bool {
+	$dir = ROOT . '/cache/pages';
+	return setting('cache_enabled', '1') === '1' && is_dir($dir) && is_writable($dir);
+}
+
+function cache_get(string $key): ?string {
+	$f = ROOT . '/cache/pages/' . md5($key) . '.html';
+	if (!is_file($f)) return null;
+	$ttl = max(60, (int)setting('cache_ttl', '3600'));
+	if (filemtime($f) < time() - $ttl) { @unlink($f); return null; }
+	$c = file_get_contents($f);
+	return $c === false ? null : $c;
+}
+
+function cache_set(string $key, string $html): void {
+	@file_put_contents(ROOT . '/cache/pages/' . md5($key) . '.html', $html, LOCK_EX);
+}
+
+/** Полная очистка кэша (вызывается после любого сохранения в админке) */
+function cache_clear(): void {
+	foreach (glob(ROOT . '/cache/pages/*.html') ?: [] as $f) @unlink($f);
+}
