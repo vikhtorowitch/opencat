@@ -139,6 +139,12 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .cat-row-active > td { background: #eff6ff; }
 .cat-branch { color: #cbd5e1; margin-right: 5px; }
 .cat-deep { color: #94a3b8; font-size: 12px; }
+.sort-cell { width: 26px; padding-left: 4px; padding-right: 0; }
+.drag-handle { display: inline-block; cursor: grab; color: #cbd5e1; letter-spacing: -2px; user-select: none; padding: 0 2px; }
+.drag-handle:hover { color: var(--a-pri); }
+.sortable-row.dragging { opacity: .45; }
+.sortable-row.drop-before > td { box-shadow: inset 0 2px 0 var(--a-pri); }
+.sortable-row.drop-after > td { box-shadow: inset 0 -2px 0 var(--a-pri); }
 .nowrap { white-space: nowrap; }
 .cat-tree .btn + .btn { margin-left: 4px; }
 .param-box .param-group label { margin-bottom: 10px; }

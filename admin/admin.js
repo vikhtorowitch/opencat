@@ -79,4 +79,77 @@
 		sel.addEventListener('change', syncType);
 		syncType();
 	});
+
+	// Перетаскивание строк: изменение порядка разделов и товаров
+	document.querySelectorAll('table[data-sortable]').forEach(function (table) {
+		var kind = table.getAttribute('data-sortable');
+		var csrf = table.getAttribute('data-csrf') || '';
+		var dragRow = null;
+
+		function clearMarks() {
+			table.querySelectorAll('.drop-before, .drop-after').forEach(function (el) {
+				el.classList.remove('drop-before', 'drop-after');
+			});
+		}
+
+		table.querySelectorAll('tbody tr[data-sort-id]').forEach(function (row) {
+			row.setAttribute('draggable', 'true');
+			row.classList.add('sortable-row');
+			row.addEventListener('dragstart', function (e) {
+				dragRow = row;
+				row.classList.add('dragging');
+				if (e.dataTransfer) {
+					e.dataTransfer.effectAllowed = 'move';
+					try { e.dataTransfer.setData('text/plain', row.getAttribute('data-sort-id')); } catch (err) {}
+				}
+			});
+			row.addEventListener('dragend', function () {
+				row.classList.remove('dragging');
+				clearMarks();
+				dragRow = null;
+			});
+		});
+
+		table.addEventListener('dragover', function (e) {
+			var row = e.target.closest ? e.target.closest('tr[data-sort-id]') : null;
+			if (!dragRow || !row || row === dragRow) return;
+			if (row.getAttribute('data-sort-scope') !== dragRow.getAttribute('data-sort-scope')) return;
+			e.preventDefault();
+			if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+			clearMarks();
+			var rect = row.getBoundingClientRect();
+			row.classList.add((e.clientY - rect.top) > rect.height / 2 ? 'drop-after' : 'drop-before');
+		});
+
+		table.addEventListener('dragleave', function (e) {
+			if (e.target === table) clearMarks();
+		});
+
+		table.addEventListener('drop', function (e) {
+			var row = e.target.closest ? e.target.closest('tr[data-sort-id]') : null;
+			if (!dragRow || !row || row === dragRow) return;
+			if (row.getAttribute('data-sort-scope') !== dragRow.getAttribute('data-sort-scope')) return;
+			e.preventDefault();
+
+			var rect = row.getBoundingClientRect();
+			var where = (e.clientY - rect.top) > rect.height / 2 ? 'after' : 'before';
+
+			var fd = new FormData();
+			fd.append('csrf', csrf);
+			fd.append('a', 'reorder');
+			fd.append('kind', kind);
+			fd.append('id', dragRow.getAttribute('data-sort-id'));
+			fd.append('target', row.getAttribute('data-sort-id'));
+			fd.append('where', where);
+
+			clearMarks();
+			fetch('catalog.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (d) {
+					if (d && d.ok) location.reload();
+					else alert('Не удалось изменить порядок');
+				})
+				.catch(function () { alert('Ошибка сети при сохранении порядка'); });
+		});
+	});
 })();

@@ -382,6 +382,76 @@ function rate_reset(string $key): void {
 	@unlink(ROOT . '/data/rl/' . sha1($key) . '.json');
 }
 
+// ---------- Порядок вывода ----------
+
+/**
+ * Переставить элемент в списке. $pos — позиция с 1 (1 — первый).
+ * Если позиция занята, элемент встаёт на неё, а остальные сдвигаются.
+ */
+function sort_place(array $ids, int $id, int $pos): array {
+	$ids = array_values(array_filter($ids, function ($x) use ($id) { return (int)$x !== $id; }));
+	$pos = max(1, min($pos, count($ids) + 1));
+	array_splice($ids, $pos - 1, 0, [$id]);
+	return $ids;
+}
+
+/** Поставить $id перед/после $target в списке */
+function sort_move_to(array $ids, int $id, int $target, bool $after): array {
+	if ($id === $target) return array_values(array_map('intval', $ids));
+	$ids = array_values(array_filter($ids, function ($x) use ($id) { return (int)$x !== $id; }));
+	$ti = array_search($target, array_map('intval', $ids), true);
+	if ($ti === false) return $ids;
+	array_splice($ids, (int)$ti + ($after ? 1 : 0), 0, [$id]);
+	return $ids;
+}
+
+/** Записать последовательные sort = 1..N для элементов области */
+function sort_apply(string $table, array $ids): void {
+	if (!in_array($table, ['categories', 'products'], true)) return;
+	$i = 0;
+	foreach ($ids as $id) {
+		$i++;
+		q("UPDATE {$table} SET sort=? WHERE id=?", [$i, (int)$id]);
+	}
+}
+
+/** Упорядоченные id разделов внутри родителя */
+function categories_ordered(int $parentId): array {
+	$out = [];
+	foreach (q("SELECT id FROM categories WHERE parent_id=? ORDER BY sort, id", [$parentId]) as $r) $out[] = (int)$r['id'];
+	return $out;
+}
+
+/** Упорядоченные id товаров внутри раздела */
+function products_ordered(int $catId): array {
+	$out = [];
+	foreach (q("SELECT id FROM products WHERE category_id=? ORDER BY sort, id", [$catId]) as $r) $out[] = (int)$r['id'];
+	return $out;
+}
+
+/** Поставить раздел на позицию $pos внутри родителя (1 — первый) */
+function categories_place(int $id, int $parentId, int $pos): void {
+	$ids = categories_ordered($parentId);
+	if (!in_array($id, $ids, true)) $ids[] = $id;
+	sort_apply('categories', sort_place($ids, $id, $pos));
+}
+
+/** Поставить товар на позицию $pos внутри раздела (1 — первый) */
+function products_place(int $id, int $catId, int $pos): void {
+	$ids = products_ordered($catId);
+	if (!in_array($id, $ids, true)) $ids[] = $id;
+	sort_apply('products', sort_place($ids, $id, $pos));
+}
+
+/** Перенумеровать область 1..N без перемещений (после ухода элемента) */
+function categories_resequence(int $parentId): void {
+	sort_apply('categories', categories_ordered($parentId));
+}
+
+function products_resequence(int $catId): void {
+	sort_apply('products', products_ordered($catId));
+}
+
 // ---------- Форматирование ----------
 
 function money($n): string {

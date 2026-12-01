@@ -58,7 +58,8 @@ function cat_tree_rows(array $tree, array $ids, array $counts, int $level, int $
 		$deep = cat_subtree_count((int)$cid, $tree, $counts) - $direct;
 		$active = $sel === (int)$cid;
 		?>
-		<tr class="<?= $active ? 'cat-row-active' : '' ?>">
+		<tr class="<?= $active ? 'cat-row-active' : '' ?>" data-sort-id="<?= (int)$c['id'] ?>" data-sort-scope="<?= (int)$c['parent_id'] ?>">
+			<td class="sort-cell"><span class="drag-handle" title="Перетащите, чтобы изменить порядок">⋮⋮</span></td>
 			<td>
 				<span class="cat-indent" style="padding-left:<?= $level * 20 ?>px"></span>
 				<?php if ($level): ?><span class="cat-branch">└</span><?php endif; ?>
@@ -116,7 +117,12 @@ if (is_post()) {
 			trim($_POST['seo_title'] ?? ''), trim($_POST['seo_description'] ?? ''),
 			(int)($_POST['sort'] ?? 0), isset($_POST['is_active']) ? 1 : 0,
 		];
+
+		$oldParent = null;
 		if ($cid) {
+			$before = q1("SELECT parent_id FROM categories WHERE id=?", [$cid]);
+			$oldParent = $before ? (int)$before['parent_id'] : null;
+
 			$sql = "UPDATE categories SET parent_id=?, title=?, slug=?, description=?, seo_title=?, seo_description=?, sort=?, is_active=?, updated_at=?";
 			$vals[] = now();
 			if ($image) { $sql .= ', image=?'; $vals[] = $image; }
@@ -131,6 +137,12 @@ if (is_post()) {
 			$cid = (int)last_id();
 			flash('Раздел добавлен');
 		}
+
+		// порядок: 1 — первый; при занятом номере остальные сдвигаются
+		$pos = (int)($_POST['sort'] ?? 0);
+		categories_place($cid, $parent, $pos > 0 ? $pos : PHP_INT_MAX);
+		if ($oldParent !== null && $oldParent !== $parent) categories_resequence($oldParent);
+
 		cache_clear();
 		redirect('catalog.php?cat=' . $cid);
 	}
@@ -150,6 +162,7 @@ if (is_post()) {
 		q("DELETE FROM product_params WHERE param_id IN (SELECT id FROM params WHERE category_id=?)", [$cid]);
 		q("DELETE FROM params WHERE category_id=?", [$cid]);
 		q("DELETE FROM categories WHERE id=?", [$cid]);
+		categories_resequence((int)($old['parent_id'] ?? 0));
 		flash('Раздел удалён');
 		cache_clear();
 		redirect('catalog.php');
@@ -186,11 +199,21 @@ if (is_post()) {
 			trim($_POST['seo_title'] ?? ''), trim($_POST['seo_description'] ?? ''),
 			isset($_POST['is_active']) ? 1 : 0, (int)($_POST['sort'] ?? 0),
 		];
+
+		$oldCat = null;
 		if ($pid) {
+			$before = q1("SELECT category_id FROM products WHERE id=?", [$pid]);
+			$oldCat = $before ? (int)$before['category_id'] : null;
+
 			$vals[] = now();
 			$vals[] = $pid;
 			q("UPDATE products SET category_id=?, title=?, slug=?, sku=?, price=?, short_description=?, description=?, images=?, seo_title=?, seo_description=?, is_active=?, sort=?, updated_at=? WHERE id=?", $vals);
 			catalog_save_params($pid, $catId);
+
+			$pos = (int)($_POST['sort'] ?? 0);
+			products_place($pid, $catId, $pos > 0 ? $pos : PHP_INT_MAX);
+			if ($oldCat !== null && $oldCat !== $catId) products_resequence($oldCat);
+
 			flash('Товар сохранён');
 			cache_clear();
 			redirect('catalog.php?cat=' . $catId . '&a=prod_edit&id=' . $pid);
@@ -200,6 +223,10 @@ if (is_post()) {
 		q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, seo_title, seo_description, is_active, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", $vals);
 		$pid = (int)last_id();
 		catalog_save_params($pid, $catId);
+
+		$pos = (int)($_POST['sort'] ?? 0);
+		products_place($pid, $catId, $pos > 0 ? $pos : PHP_INT_MAX);
+
 		flash('Товар добавлен');
 		cache_clear();
 		redirect('catalog.php?cat=' . $catId);
@@ -208,15 +235,43 @@ if (is_post()) {
 	if ($a === 'prod_delete') {
 		$pid = (int)($_POST['id'] ?? 0);
 		$catId = (int)($_POST['cat'] ?? 0);
-		$old = q1("SELECT images FROM products WHERE id=?", [$pid]);
+		$old = q1("SELECT images, category_id FROM products WHERE id=?", [$pid]);
 		if ($old) {
 			foreach (json_decode((string)$old['images'], true) ?: [] as $f) img_unlink($f);
 			q("DELETE FROM product_params WHERE product_id=?", [$pid]);
 			q("DELETE FROM products WHERE id=?", [$pid]);
+			products_resequence((int)($old['category_id'] ?? 0));
 			flash('Товар удалён');
 		}
 		cache_clear();
 		redirect('catalog.php?cat=' . $catId);
+	}
+
+	// Перетаскивание: поставить элемент перед/после другого (в пределах одного родителя/раздела)
+	if ($a === 'reorder') {
+		header('Content-Type: application/json; charset=utf-8');
+		$kind = (string)($_POST['kind'] ?? '');
+		$isCat = $kind === 'cat';
+		if ($kind !== 'cat' && $kind !== 'prod') { echo json_encode(['ok' => false, 'error' => 'kind']); exit; }
+
+		$rid = (int)($_POST['id'] ?? 0);
+		$target = (int)($_POST['target'] ?? 0);
+		$after = (string)($_POST['where'] ?? '') === 'after';
+		$table = $isCat ? 'categories' : 'products';
+		$scopeField = $isCat ? 'parent_id' : 'category_id';
+
+		$row = q1("SELECT * FROM {$table} WHERE id=?", [$rid]);
+		$trow = q1("SELECT * FROM {$table} WHERE id=?", [$target]);
+		if (!$row || !$trow || (int)$row[$scopeField] !== (int)$trow[$scopeField]) {
+			echo json_encode(['ok' => false, 'error' => 'scope']); exit;
+		}
+		$scope = (int)$row[$scopeField];
+		$ids = $isCat ? categories_ordered($scope) : products_ordered($scope);
+		$ids = sort_move_to($ids, $rid, $target, $after);
+		sort_apply($table, $ids);
+		cache_clear();
+		echo json_encode(['ok' => true]);
+		exit;
 	}
 }
 
@@ -272,7 +327,8 @@ if ($a === 'cat_edit'):
 			<label>Description (описание в поиске) <textarea name="seo_description" rows="2"><?= e($c['seo_description'] ?? '') ?></textarea> <span class="muted">по умолчанию: начало описания выше</span></label>
 		</fieldset>
 
-		<label>Порядок сортировки <input type="number" name="sort" value="<?= (int)($c['sort'] ?? 0) ?>"></label>
+		<label>Порядок в родительском разделе <input type="number" name="sort" min="1" value="<?= (int)($c['sort'] ?? 0) ?>">
+			<span class="muted">1 — первый. Если номер занят, раздел встанет на него, а остальные сдвинутся. Пусто — в конец.</span></label>
 		<label class="check"><input type="checkbox" name="is_active" value="1" <?= (!isset($c['is_active']) || $c['is_active']) ? 'checked' : '' ?>> Показывать на сайте</label>
 
 		<button class="btn btn-pri" type="submit">Сохранить раздел</button>
@@ -377,7 +433,8 @@ elseif ($a === 'prod_edit'):
 			<label>Description <textarea name="seo_description" rows="2"><?= e($p['seo_description'] ?? '') ?></textarea> <span class="muted">по умолчанию: краткое описание товара</span></label>
 		</fieldset>
 
-		<label>Порядок сортировки <input type="number" name="sort" value="<?= (int)($p['sort'] ?? 0) ?>"></label>
+		<label>Порядок в разделе <input type="number" name="sort" min="1" value="<?= (int)($p['sort'] ?? 0) ?>">
+			<span class="muted">1 — первый. Если номер занят, товар встанет на него, а остальные сдвинутся. Пусто — в конец.</span></label>
 		<label class="check"><input type="checkbox" name="is_active" value="1" <?= (!isset($p['is_active']) || $p['is_active']) ? 'checked' : '' ?>> Показывать на сайте</label>
 
 		<button class="btn btn-pri" type="submit">Сохранить товар</button>
@@ -410,10 +467,11 @@ else:
 		<h2 style="margin:0">Разделы</h2>
 		<a class="btn btn-pri btn-sm" href="catalog.php?a=cat_edit&parent=0">+ Раздел</a>
 	</div>
-	<table class="cat-tree">
-		<thead><tr><th>Раздел</th><th>Товаров</th><th class="ta-r">Действия</th></tr></thead>
+	<table class="cat-tree" data-sortable="cat" data-csrf="<?= e(csrf_token()) ?>">
+		<thead><tr><th class="sort-cell"></th><th>Раздел</th><th>Товаров</th><th class="ta-r">Действия</th></tr></thead>
 		<tbody>
 			<tr class="<?= $sel === 0 ? 'cat-row-active' : '' ?>">
+				<td class="sort-cell"></td>
 				<td><a href="catalog.php?cat=0"><strong>Каталог (корень)</strong></a> <span class="muted">— товары без раздела и все разделы</span></td>
 				<td class="muted" title="без раздела: <?= (int)($counts[0] ?? 0) ?>, в разделах: <?= (int)($totalAll - ($counts[0] ?? 0)) ?>">
 					<?= (int)($counts[0] ?? 0) ?><?php if ($totalAll - ($counts[0] ?? 0) > 0): ?> <span class="cat-deep">+<?= (int)($totalAll - ($counts[0] ?? 0)) ?></span><?php endif; ?>
@@ -424,9 +482,10 @@ else:
 				</td>
 			</tr>
 			<?php if ($tree['root']): cat_tree_rows($tree, $tree['root'], $counts, 0, $sel); ?>
-			<?php else: ?><tr><td colspan="3" class="muted">Разделов пока нет — добавьте первый.</td></tr><?php endif; ?>
+			<?php else: ?><tr><td colspan="4" class="muted">Разделов пока нет — добавьте первый.</td></tr><?php endif; ?>
 		</tbody>
 	</table>
+	<p class="muted" style="margin:10px 0 0">Перетаскивайте строки за значок ⋮⋮, чтобы менять порядок (в пределах одного родительского раздела).</p>
 </div>
 
 <div class="panel">
@@ -450,12 +509,13 @@ else:
 	</form>
 
 	<p class="muted">Найдено товаров: <?= $total ?></p>
-	<table>
-		<thead><tr><th>Товар</th><th>Раздел</th><th>Цена</th><th>Показ</th><th class="ta-r">Действия</th></tr></thead>
+	<table data-sortable="prod" data-csrf="<?= e(csrf_token()) ?>">
+		<thead><tr><th class="sort-cell"></th><th>Товар</th><th>Раздел</th><th>Цена</th><th>Показ</th><th class="ta-r">Действия</th></tr></thead>
 		<tbody>
 		<?php foreach ($rows as $r):
 			$rcat = $r['category_id'] ? cat_by((int)$r['category_id'], true) : null; ?>
-		<tr>
+		<tr data-sort-id="<?= (int)$r['id'] ?>" data-sort-scope="<?= (int)$r['category_id'] ?>">
+			<td class="sort-cell"><span class="drag-handle" title="Перетащите, чтобы изменить порядок">⋮⋮</span></td>
 			<td><a href="catalog.php?a=prod_edit&id=<?= (int)$r['id'] ?>&cat=<?= (int)$sel ?>"><strong><?= e($r['title']) ?></strong></a></td>
 			<td class="muted"><?= $rcat ? e($rcat['title']) : 'корень' ?></td>
 			<td><?= money($r['price']) ?></td>
@@ -473,12 +533,14 @@ else:
 		</tr>
 		<?php endforeach; ?>
 		<?php if (!$rows): ?>
-		<tr><td colspan="5" class="muted">
+		<tr><td colspan="6" class="muted">
 			<?= $sel === 0 && !$sub ? 'В корне каталога пока нет товаров без раздела.' : 'Товаров не найдено.' ?>
 		</td></tr>
 		<?php endif; ?>
 		</tbody>
 	</table>
+	<p class="muted" style="margin:10px 0 0">Перетаскивайте товары за значок ⋮⋮, чтобы менять порядок внутри раздела.
+	Чтобы перенести товар в другой раздел, откройте его карточку и смените раздел.</p>
 	<?php echo admin_pager($total, $page, $per, 'catalog.php', ['cat' => $sel ?: '', 'fq' => $fq, 'sub' => $sub ? '1' : '']); ?>
 </div>
 <?php endif; ?>
