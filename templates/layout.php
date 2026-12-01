@@ -55,7 +55,7 @@
                 </nav>
                 <?php if (setting('phone')): ?>
                 <div class="header-phone">
-                        <span class="ph-ico">&#128222;</span>
+                        <img class="ph-ico" src="<?= e(url('/assets/icons/phone.png')) ?>" alt="" width="30" height="30">
                         <span class="ph-body">
                                 <strong><?= e(setting('phone')) ?></strong>
                                 <a class="phone-link" href="<?= e(url('/callback')) ?>">Заказать звонок</a>

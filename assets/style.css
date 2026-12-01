@@ -107,9 +107,8 @@ h1, h2, h3, h4 { line-height: 1.14; }
 
 .header-phone { margin-left: auto; display: flex; align-items: center; gap: 11px; }
 .header-phone .ph-ico {
-	width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
-	background: var(--c-pri); color: var(--c-on-pri); font-size: 16px;
-	box-shadow: 0 0 18px -4px var(--c-pri-glow);
+	width: 30px; height: 30px; flex-shrink: 0; display: block; object-fit: contain;
+	filter: drop-shadow(0 0 6px rgba(163,230,53,.35));
 }
 .header-phone .ph-body { display: flex; flex-direction: column; line-height: 1.25; }
 .header-phone strong { font-size: 15px; color: #fff; white-space: nowrap; }
@@ -525,7 +524,7 @@ h1, h2, h3, h4 { line-height: 1.14; }
 	.logo-text { font-size: 12.5px; }
 	.header-nav { order: 3; width: 100%; gap: 14px; font-size: 13px; overflow-x: auto; padding-bottom: 2px; }
 	.header-phone { order: 2; margin-left: auto; }
-	.header-phone .ph-ico { width: 30px; height: 30px; font-size: 13px; }
+	.header-phone .ph-ico { width: 26px; height: 26px; }
 	.header-phone strong { font-size: 13px; }
 	.header-tools { order: 4; width: 100%; justify-content: flex-end; }
 	.cart-link { margin-left: auto; }
