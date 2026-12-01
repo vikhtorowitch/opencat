@@ -63,8 +63,9 @@
                 </div>
                 <?php endif; ?>
                 <div class="header-tools">
-                        <a class="tool-ico" href="<?= e(url('/contacts')) ?>" title="Написать в WhatsApp" rel="noopener">&#128172;</a>
-                        <a class="tool-ico" href="<?= e(url('/contacts')) ?>" title="Написать в Telegram" rel="noopener">&#9992;</a>
+                        <?php $vk = setting('social_vk'); $tg = setting('social_tg'); ?>
+                        <a class="tool-ico" href="<?= e($vk !== '' ? $vk : url('/contacts')) ?>" title="ВКонтакте"<?= $vk !== '' ? ' target="_blank" rel="noopener"' : '' ?>><img src="<?= e(url('/assets/icons/vk.png')) ?>" alt="ВКонтакте" width="22" height="22"></a>
+                        <a class="tool-ico" href="<?= e($tg !== '' ? $tg : url('/contacts')) ?>" title="Telegram"<?= $tg !== '' ? ' target="_blank" rel="noopener"' : '' ?>><img src="<?= e(url('/assets/icons/telegram.png')) ?>" alt="Telegram" width="22" height="22"></a>
                         <?php $cartN = cart_count(); ?>
                         <a class="cart-link" href="<?= e(url('/cart')) ?>">Корзина<?php if ($cartN): ?> <span class="cart-n"><?= $cartN ?></span><?php endif; ?></a>
                 </div>

@@ -18,19 +18,14 @@
 		<?php if (setting('home_text')): ?><p class="hero-text"><?= e(setting('home_text')) ?></p><?php endif; ?>
 		<a class="btn btn-pri btn-glow" href="<?= e(url('/catalog')) ?>">Перейти в каталог &rarr;</a>
 		<div class="hero-badges">
-			<span><i>&#127981;</i> Собственное производство</span>
-			<span><i>&#128737;</i> Высокое качество</span>
-			<span><i>&#128666;</i> Быстрая доставка</span>
+			<span><img src="<?= e(url('/assets/icons/factory.png')) ?>" alt=""> Собственное производство</span>
+			<span><img src="<?= e(url('/assets/icons/quality.png')) ?>" alt=""> Высокое качество</span>
+			<span><img src="<?= e(url('/assets/icons/delivery.png')) ?>" alt=""> Быстрая доставка</span>
 		</div>
 	</div>
 	<?php if (setting('hero_neon', '1') === '1'): ?>
-	<div class="hero-neon">Дерево<span>в деталях</span></div>
+	<img class="hero-neon" src="<?= e(url('/assets/demo/neon.png')) ?>" alt="Дерево в деталях">
 	<?php endif; ?>
-	<div class="hero-arrows" aria-hidden="true">
-		<button type="button">&larr;</button>
-		<span class="hero-dots"><i class="on"></i><i></i><i></i></span>
-		<button type="button">&rarr;</button>
-	</div>
 </section>
 
 <?php if (!empty($roots)): ?>
@@ -91,12 +86,12 @@
 <?php endif; ?>
 
 <section class="benefits">
-	<div class="benefit"><i>&#128142;</i><span>Премиум-качество материалов</span></div>
-	<div class="benefit"><i>&#9881;</i><span>Индивидуальные решения</span></div>
-	<div class="benefit"><i>&#129309;</i><span>Выгодные условия для оптовиков</span></div>
-	<div class="benefit"><i>&#127911;</i><span>Персональный менеджер</span></div>
+	<div class="benefit"><img src="<?= e(url('/assets/icons/premium.png')) ?>" alt=""><span>Премиум-качество материалов</span></div>
+	<div class="benefit"><img src="<?= e(url('/assets/icons/custom.png')) ?>" alt=""><span>Индивидуальные решения</span></div>
+	<div class="benefit"><img src="<?= e(url('/assets/icons/wholesale.png')) ?>" alt=""><span>Выгодные условия для оптовиков</span></div>
+	<div class="benefit"><img src="<?= e(url('/assets/icons/manager.png')) ?>" alt=""><span>Персональный менеджер</span></div>
 	<div class="subscribe">
-		<span class="sub-ico">&#9993;</span>
+		<span class="sub-ico"><img src="<?= e(url('/assets/icons/manager.png')) ?>" alt=""></span>
 		<div class="sub-body">
 			<div class="sub-title">Будьте в курсе новинок и специальных предложений</div>
 			<form method="post" action="<?= e(url('/price')) ?>">
