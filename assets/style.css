@@ -153,6 +153,9 @@ label textarea { max-width: 640px; }
 .footer-in { display: flex; gap: 40px; padding: 26px 16px; flex-wrap: wrap; font-size: 14px; }
 .footer-col a { display: block; margin: 3px 0; }
 .copyright { margin-left: auto; }
+.cms-brand { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; color: var(--c-muted); text-decoration: none; font-weight: 600; }
+.cms-brand:hover { color: var(--c-pri); }
+.cms-brand img { width: 16px; height: 16px; border-radius: 4px; display: block; }
 
 /* ---------- Параметры товара и фильтр ---------- */
 .param-filter { background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 16px 18px; margin: 0 0 22px; }

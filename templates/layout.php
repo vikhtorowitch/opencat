@@ -64,7 +64,11 @@
                 </div>
                 <div class="footer-col copyright">
                         © <?= date('Y') ?> <?= e(setting('site_name')) ?><br>
-                        <span class="muted">Работает на OpenCat</span>
+                        <span class="muted">Работает на</span>
+                        <a class="cms-brand" href="https://github.com/vikhtorowitch/opencat" target="_blank" rel="noopener" title="OpenCat — лёгкая CMS">
+                                <img src="<?= e(url('/assets/logo.png')) ?>" alt="" width="16" height="16">
+                                <span>OpenCat</span>
+                        </a>
                 </div>
         </div>
 </footer>

@@ -104,6 +104,12 @@ function admin_layout_start(string $title, string $active = ''): void {
                 <a href="<?= e(site_root_url()) ?>" target="_blank">Открыть сайт &rarr;</a>
                 <a href="logout.php">Выйти (<?= e($ADMIN_USER['login'] ?? '') ?>)</a>
         </div>
+        <div class="admin-side-brand">
+                <a href="https://github.com/vikhtorowitch/opencat" target="_blank" rel="noopener" title="OpenCat — лёгкая CMS">
+                        <img src="<?= e(root_base()) ?>/assets/logo.png" alt="OpenCat" width="20" height="20" class="admin-brand-img">
+                        <span class="admin-brand-text">OpenCat<em>CMS</em></span>
+                </a>
+        </div>
 </aside>
 <main class="admin-main">
         <?php foreach ($flashes as $f): ?>
