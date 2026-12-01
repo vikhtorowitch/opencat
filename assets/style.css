@@ -342,6 +342,7 @@ h1, h2, h3, h4 { line-height: 1.14; }
 	font-size: 13px; color: #dfe5da; line-height: 1.25; min-width: 0;
 }
 .benefit span { display: block; min-width: 0; }
+.benefit img { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; display: block; }
 .subscribe { position: relative; display: flex; align-items: center; gap: 13px; padding: 16px 18px; border-radius: 14px; border: 1px solid transparent; background: var(--c-panel); min-width: 0; }
 .subscribe .sub-ico { flex-shrink: 0; display: grid; place-items: center; }
 .subscribe .sub-ico img { width: 30px; height: 30px; object-fit: contain; display: block; }
