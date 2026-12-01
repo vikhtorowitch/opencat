@@ -30,22 +30,30 @@ function favicon_mime(string $path): string {
 /** Публичный URL иконки с версией для сброса кэша браузера */
 function favicon_url(): string {
 	$p = favicon_path();
-	$v = (int)(@filemtime($p) ?: 1);
+	$v = favicon_version($p);
 	if (favicon_is_custom()) return url('/uploads/' . favicon_setting()) . '?v=' . $v;
 	return url('/assets/favicon.ico') . '?v=' . $v;
+}
+
+/** Версия файла: время изменения + размер (меняется при любой замене) */
+function favicon_version(string $path): string {
+	clearstatcache(true, $path);
+	$m = (int)(@filemtime($path) ?: 0);
+	$s = (int)(@filesize($path) ?: 0);
+	return substr(md5($m . '-' . $s), 0, 8);
 }
 
 /** PNG 180×180 для apple-touch-icon: своя иконка или логотип CMS по умолчанию */
 function favicon_apple_url(): string {
 	if (!favicon_is_custom()) {
 		$p = ROOT . '/assets/logo-180.png';
-		return is_file($p) ? url('/assets/logo-180.png') . '?v=' . (int)(@filemtime($p) ?: 1) : '';
+		return is_file($p) ? url('/assets/logo-180.png') . '?v=' . favicon_version($p) : '';
 	}
 	$f = favicon_setting();
 	$base = pathinfo($f, PATHINFO_FILENAME);
 	$apple = $base . '-180.png';
 	if (!is_file(ROOT . '/uploads/' . $apple)) return '';
-	return url('/uploads/' . $apple) . '?v=' . (int)(@filemtime(ROOT . '/uploads/' . $apple) ?: 1);
+	return url('/uploads/' . $apple) . '?v=' . favicon_version(ROOT . '/uploads/' . $apple);
 }
 
 /** Удалить свою иконку (вернуться к дефолтной) */
@@ -125,8 +133,23 @@ function render_favicon(): void {
 	$nocache = true;
 	$p = favicon_path();
 	if (!is_file($p)) { http_response_code(404); exit; }
+
+	$mtime = (int)(@filemtime($p) ?: time());
+	$etag = '"' . favicon_version($p) . '"';
+
+	// не кэшируем надолго: иконку меняют, а браузеры держат её очень упорно
+	header('Cache-Control: public, max-age=600, must-revalidate');
+	header('ETag: ' . $etag);
+	header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+
+	$inm = (string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+	$ims = (string)($_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? '');
+	if ($inm !== '' ? trim($inm) === $etag : ($ims !== '' && @strtotime($ims) >= $mtime)) {
+		http_response_code(304);
+		exit;
+	}
+
 	header('Content-Type: ' . favicon_mime($p));
-	header('Cache-Control: public, max-age=86400');
 	header('Content-Length: ' . filesize($p));
 	readfile($p);
 	exit;

@@ -6,6 +6,25 @@ function cache_enabled(): bool {
 	return setting('cache_enabled', '1') === '1' && is_dir($dir) && is_writable($dir);
 }
 
+/**
+ * Отпечаток шаблонов и статики. Входит в ключ кэша страниц, поэтому правка
+ * шаблона/CSS/иконки автоматически сбрасывает устаревшие страницы —
+ * не нужно вручную чистить кэш после обновления файлов.
+ */
+function cache_fingerprint(): string {
+	static $fp = null;
+	if ($fp !== null) return $fp;
+	$max = 0;
+	foreach (['/templates/*.php', '/assets/*.css', '/assets/*.ico', '/assets/*.png', '/assets/*.svg'] as $g) {
+		foreach (glob(ROOT . $g) ?: [] as $f) {
+			$m = @filemtime($f);
+			if ($m !== false && $m > $max) $max = $m;
+		}
+	}
+	$fp = (string)$max;
+	return $fp;
+}
+
 function cache_get(string $key): ?string {
 	$f = ROOT . '/cache/pages/' . md5($key) . '.html';
 	if (!is_file($f)) return null;

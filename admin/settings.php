@@ -132,6 +132,16 @@ admin_layout_start('Настройки сайта', 'settings');
 				<div class="muted" style="font-size:12px;margin-top:6px"><?= favicon_is_custom() ? 'своя иконка' : 'по умолчанию' ?></div>
 			</div>
 			<div class="favicon-fields">
+				<?php
+				$favFile = favicon_path();
+				$favRel = str_replace('\\', '/', substr($favFile, strlen(ROOT) + 1));
+				$favSize = is_file($favFile) ? filesize($favFile) : 0;
+				$favTime = is_file($favFile) ? filemtime($favFile) : 0;
+				?>
+				<p class="muted" style="margin-top:0">
+					Сейчас отдаётся: <code><?= e($favRel) ?></code><?php if ($favSize): ?> — <?= number_format($favSize / 1024, 1) ?> КБ, изменён <?= date('d.m.Y H:i', $favTime) ?><?php endif; ?>
+					<?php if (favicon_is_custom()): ?><br>Чтобы вернуть логотип OpenCat, отметьте «вернуть иконку по умолчанию» и сохраните настройки.<?php endif; ?>
+				</p>
 				<label>Заменить иконку
 					<input type="file" name="favicon" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.ico,image/*">
 					<span class="muted">PNG, JPEG, WebP, GIF, SVG или ICO до 2 МБ. Растровые обрезаются в квадрат (64×64 и 180×180 для iOS).</span>

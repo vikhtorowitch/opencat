@@ -39,7 +39,8 @@ $GLOBALS['nocache'] = false;
 $path = current_path();
 
 $qs = $_SERVER['QUERY_STRING'] ?? '';
-$cacheKey = $path . ($qs !== '' ? '?' . $qs : '');
+// отпечаток шаблонов/статики в ключе: правка layout.php или иконки сбрасывает кэш
+$cacheKey = $path . ($qs !== '' ? '?' . $qs : '') . '#' . cache_fingerprint();
 
 // Кэшируем только «чистые» URL и постраничную навигацию (?page=N).
 // Любые прочие query-параметры (utm, поиск и т.п.) кэш отключают — иначе кэш неограниченно растёт.
