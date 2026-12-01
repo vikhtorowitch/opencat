@@ -25,16 +25,16 @@
 			?>
 			<div class="pf-slider" data-min="<?= e((string)$lo) ?>" data-max="<?= e((string)$hi) ?>">
 				<div class="pf-range">
-					<input type="number" step="any" name="pf[<?= e($k) ?>][min]" value="<?= e($min) ?>" placeholder="от <?= e((string)$lo) ?>" data-role="min">
+					<input type="number" step="1" min="0" name="pf[<?= e($k) ?>][min]" value="<?= e($min) ?>" placeholder="от <?= e((string)(int)$lo) ?>" data-role="min">
 					<span class="pf-dash">—</span>
-					<input type="number" step="any" name="pf[<?= e($k) ?>][max]" value="<?= e($max) ?>" placeholder="до <?= e((string)$hi) ?>" data-role="max">
+					<input type="number" step="1" min="0" name="pf[<?= e($k) ?>][max]" value="<?= e($max) ?>" placeholder="до <?= e((string)(int)$hi) ?>" data-role="max">
 				</div>
 				<div class="pf-track">
 					<div class="pf-fill"></div>
-					<input type="range" step="any" min="<?= e((string)$lo) ?>" max="<?= e((string)$hi) ?>" value="<?= e((string)$curLo) ?>" data-role="rmin" aria-label="<?= e($g['name']) ?>: от">
-					<input type="range" step="any" min="<?= e((string)$lo) ?>" max="<?= e((string)$hi) ?>" value="<?= e((string)$curHi) ?>" data-role="rmax" aria-label="<?= e($g['name']) ?>: до">
+					<input type="range" step="1" min="<?= e((string)(int)floor($lo)) ?>" max="<?= e((string)(int)ceil($hi)) ?>" value="<?= e((string)(int)round($curLo)) ?>" data-role="rmin" aria-label="<?= e($g['name']) ?>: от">
+					<input type="range" step="1" min="<?= e((string)(int)floor($lo)) ?>" max="<?= e((string)(int)ceil($hi)) ?>" value="<?= e((string)(int)round($curHi)) ?>" data-role="rmax" aria-label="<?= e($g['name']) ?>: до">
 				</div>
-				<div class="pf-bounds"><span><?= e((string)$lo) ?></span><span><?= e((string)$hi) ?></span></div>
+				<div class="pf-bounds"><span><?= e((string)(int)floor($lo)) ?></span><span><?= e((string)(int)ceil($hi)) ?></span></div>
 			</div>
 
 		<?php elseif ($g['type'] === 'bool'): ?>
@@ -86,17 +86,28 @@
 			fill.style.left = (a * 100) + '%';
 			fill.style.right = ((1 - b) * 100) + '%';
 		}
-		function sync(from, to) {
-			if (from === 'rmin' && parseFloat(rmin.value) > parseFloat(rmax.value)) rmin.value = rmax.value;
-			if (from === 'rmax' && parseFloat(rmax.value) < parseFloat(rmin.value)) rmax.value = rmin.value;
+		function sync(from) {
+			// только целые значения
+			rmin.value = Math.round(parseFloat(rmin.value) || lo);
+			rmax.value = Math.round(parseFloat(rmax.value) || hi);
+			if (parseFloat(rmin.value) > parseFloat(rmax.value)) {
+				if (from === 'rmin') rmin.value = rmax.value;
+				else rmax.value = rmin.value;
+			}
 			imin.value = rmin.value;
 			imax.value = rmax.value;
 			paint();
 		}
 		rmin.addEventListener('input', function () { sync('rmin'); });
 		rmax.addEventListener('input', function () { sync('rmax'); });
-		imin.addEventListener('input', function () { if (imin.value !== '') { rmin.value = imin.value; } paint(); });
-		imax.addEventListener('input', function () { if (imax.value !== '') { rmax.value = imax.value; } paint(); });
+		imin.addEventListener('input', function () {
+			if (imin.value !== '') rmin.value = Math.round(parseFloat(imin.value));
+			paint();
+		});
+		imax.addEventListener('input', function () {
+			if (imax.value !== '') rmax.value = Math.round(parseFloat(imax.value));
+			paint();
+		});
 		paint();
 	});
 })();

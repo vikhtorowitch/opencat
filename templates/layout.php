@@ -26,10 +26,27 @@
 <header class="site-header">
         <div class="wrap header-in">
                 <a class="logo" href="<?= e(url('/')) ?>">
-                        <img src="<?= e(url('/assets/logo-site.png')) ?>" alt="" width="40" height="40">
-                        <span><?= e(setting('site_name')) ?></span>
+                        <img src="<?= e(url('/assets/logo-site.png')) ?>" alt="" width="62" height="62">
+                        <span class="logo-text">
+                                <?php $sn = trim(setting('site_name', 'Ящики из фанеры оптом')); $sp = preg_split('/\s+/u', $sn); ?>
+                                <?php if (count($sp) >= 4): ?>
+                                        <span><?= e($sp[0]) ?></span>
+                                        <span><?= e($sp[1] . ' ' . $sp[2]) ?></span>
+                                        <span class="lg-last"><?= e(implode(' ', array_slice($sp, 3))) ?></span>
+                                <?php else: ?>
+                                        <span><?= e($sn) ?></span>
+                                <?php endif; ?>
+                        </span>
                 </a>
                 <nav class="header-nav" aria-label="Верхнее меню">
+                        <div class="nav-drop">
+                                <a href="<?= e(url('/catalog')) ?>">Каталог</a>
+                                <div class="nav-drop-menu">
+                                        <?php foreach (menu_items() as $m): ?>
+                                        <a href="<?= e(url($m['url'])) ?>"><?= e($m['title']) ?></a>
+                                        <?php endforeach; ?>
+                                </div>
+                        </div>
                         <?php foreach (q("SELECT title, slug FROM pages WHERE is_active=1 ORDER BY sort, id") as $pg): ?>
                         <a href="<?= e(url('/' . $pg['slug'])) ?>"><?= e($pg['title']) ?></a>
                         <?php endforeach; ?>
@@ -38,12 +55,19 @@
                 </nav>
                 <?php if (setting('phone')): ?>
                 <div class="header-phone">
-                        <strong><?= e(setting('phone')) ?></strong>
-                        <a class="phone-link" href="<?= e(url('/callback')) ?>">Заказать звонок</a>
+                        <span class="ph-ico">&#128222;</span>
+                        <span class="ph-body">
+                                <strong><?= e(setting('phone')) ?></strong>
+                                <a class="phone-link" href="<?= e(url('/callback')) ?>">Заказать звонок</a>
+                        </span>
                 </div>
                 <?php endif; ?>
-                <?php $cartN = cart_count(); ?>
-                <a class="cart-link" href="<?= e(url('/cart')) ?>">Корзина<?php if ($cartN): ?> <span class="cart-n"><?= $cartN ?></span><?php endif; ?></a>
+                <div class="header-tools">
+                        <a class="tool-ico" href="<?= e(url('/contacts')) ?>" title="Написать в WhatsApp" rel="noopener">&#128172;</a>
+                        <a class="tool-ico" href="<?= e(url('/contacts')) ?>" title="Написать в Telegram" rel="noopener">&#9992;</a>
+                        <?php $cartN = cart_count(); ?>
+                        <a class="cart-link" href="<?= e(url('/cart')) ?>">Корзина<?php if ($cartN): ?> <span class="cart-n"><?= $cartN ?></span><?php endif; ?></a>
+                </div>
         </div>
 </header>
 <main class="wrap main-content">
