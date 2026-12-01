@@ -25,11 +25,21 @@
 <body>
 <header class="site-header">
         <div class="wrap header-in">
-                <a class="logo" href="<?= e(url('/')) ?>"><?= e(setting('site_name')) ?></a>
-                <form class="search" action="<?= e(url('/search')) ?>" method="get" role="search">
-                        <input type="search" name="q" placeholder="Поиск товаров" value="<?= e($_GET['q'] ?? '') ?>" aria-label="Поиск">
-                        <button type="submit">Найти</button>
-                </form>
+                <a class="logo" href="<?= e(url('/')) ?>">
+                        <img src="<?= e(url('/assets/logo.png')) ?>" alt="" width="34" height="34">
+                        <span><?= e(setting('site_name')) ?></span>
+                </a>
+                <nav class="header-nav" aria-label="Верхнее меню">
+                        <a href="<?= e(url('/catalog')) ?>">Каталог</a>
+                        <a href="<?= e(url('/news')) ?>">Новости</a>
+                        <a href="<?= e(url('/contacts')) ?>">Контакты</a>
+                </nav>
+                <?php if (setting('phone')): ?>
+                <div class="header-phone">
+                        <strong><?= e(setting('phone')) ?></strong>
+                        <span>Заказать звонок</span>
+                </div>
+                <?php endif; ?>
                 <?php $cartN = cart_count(); ?>
                 <a class="cart-link" href="<?= e(url('/cart')) ?>">Корзина<?php if ($cartN): ?> <span class="cart-n"><?= $cartN ?></span><?php endif; ?></a>
         </div>

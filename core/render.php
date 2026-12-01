@@ -97,16 +97,19 @@ function render_home(): void {
                 if (setting('address') !== '') $org['address'] = ['@type' => 'PostalAddress', 'streetAddress' => setting('address')];
                 ctx_jsonld($org);
         }
-        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY id DESC LIMIT 8");
-        view('home', ['products' => $products]);
+        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT 8");
+        view('home', ['products' => $products, 'hero' => '/assets/demo/hero.jpg']);
 }
 
 function render_catalog_root(): void {
-        ctx(title_of('Каталог'), '', '/catalog');
+        ctx(title_of('Каталог продукции'), '', '/catalog');
         $subs = [];
         foreach (categories_tree()['root'] as $id) $subs[] = cat_by($id);
         $bc = breadcrumbs([['title' => 'Каталог']]);
-        view('category', ['cat' => null, 'subs' => $subs, 'products' => [], 'total' => 0, 'page' => 1, 'per' => 12, 'path' => '/catalog', 'bc' => $bc]);
+        $per = max(1, (int)setting('per_page', '12'));
+        $total = (int)qv("SELECT COUNT(*) FROM products WHERE is_active=1");
+        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT $per");
+        view('category', ['cat' => null, 'subs' => $subs, 'products' => $products, 'total' => $total, 'page' => 1, 'per' => $per, 'path' => '/catalog', 'bc' => $bc]);
 }
 
 function render_category(array $cat): void {

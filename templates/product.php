@@ -9,7 +9,6 @@ foreach ($imgs as $f) $gal[] = ['file' => (string)$f, 'variant' => 0];
 foreach ($variants as $v) {
 	if ((string)$v['image'] !== '') $gal[] = ['file' => (string)$v['image'], 'variant' => (int)$v['id']];
 }
-// первая картинка каждого варианта — для переключения
 $vTarget = [];
 foreach ($gal as $i => $g) {
 	if ($g['variant'] && !isset($vTarget[$g['variant']])) $vTarget[$g['variant']] = $i;
@@ -37,10 +36,15 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 		</div>
 		<?php endif; ?>
 	</div>
+
 	<div class="product-info">
 		<h1><?= e($p['title']) ?></h1>
-		<?php if ($p['sku']): ?><div class="sku muted">Артикул: <?= e($p['sku']) ?></div><?php endif; ?>
+		<?php if ($p['sku']): ?><div class="sku">Артикул: <?= e($p['sku']) ?></div><?php endif; ?>
 		<div class="price product-price"><?= money($p['price']) ?></div>
+
+		<?php if ($p['short_description']): ?>
+		<div class="product-short"><?= nl2br(e($p['short_description'])) ?></div>
+		<?php endif; ?>
 
 		<?php if ($variants): ?>
 		<div class="product-variants">
@@ -65,12 +69,9 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 			<input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
 			<input type="hidden" name="variant_id" value="<?= $firstVariant ? (int)$firstVariant['id'] : 0 ?>">
 			<input type="hidden" name="back" value="<?= e($path) ?>">
-			<label class="qty-label">Кол-во <input type="number" name="qty" value="1" min="1" class="inp-qty"></label>
-			<button type="submit" class="btn btn-buy">В корзину</button>
+			<label class="qty-label">Количество <input type="number" name="qty" value="1" min="1" class="inp-qty"></label>
+			<button type="submit" class="btn btn-buy">В корзину &rarr;</button>
 		</form>
-		<?php if ($p['short_description']): ?>
-		<div class="product-short"><?= nl2br(e($p['short_description'])) ?></div>
-		<?php endif; ?>
 	</div>
 </article>
 
