@@ -1,4 +1,4 @@
-<?php /* product.php — карточка товара. Переменные: $p, $imgs, $bc, $related, $path */ ?>
+<?php /* product.php — карточка товара. Переменные: $p, $imgs, $bc, $related, $path, $param_rows, $params, $param_values */ ?>
 <?= $bc ?>
 <article class="product-page">
         <div class="product-gallery">
@@ -27,6 +27,19 @@
                 <?php endif; ?>
         </div>
 </article>
+
+<?php if (!empty($param_rows)): ?>
+<section class="product-params">
+        <h2>Характеристики</h2>
+        <table class="param-table">
+                <tbody>
+                <?php foreach ($param_rows as $row): ?>
+                        <tr><th><?= e($row['name']) ?></th><td><?= e($row['value']) ?></td></tr>
+                <?php endforeach; ?>
+                </tbody>
+        </table>
+</section>
+<?php endif; ?>
 
 <?php if ($p['description']): ?>
 <section class="product-desc">

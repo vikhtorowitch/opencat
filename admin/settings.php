@@ -21,6 +21,7 @@ if (is_post()) {
 		foreach ($keys as $k) setting_save($k, trim($_POST[$k] ?? ''));
 
 		setting_save('cache_enabled', isset($_POST['cache_enabled']) ? '1' : '0');
+		setting_save('filter_enabled', isset($_POST['filter_enabled']) ? '1' : '0');
 		if ((int)$_POST['per_page'] < 1) setting_save('per_page', '12');
 		if ((int)setting('cache_ttl') < 60) setting_save('cache_ttl', '3600');
 
@@ -88,6 +89,14 @@ admin_layout_start('Настройки сайта', 'settings');
 			<label class="check"><input type="checkbox" name="cache_enabled" value="1" <?= setting('cache_enabled', '1') === '1' ? 'checked' : '' ?>> Включить кэш готовых страниц</label>
 			<label>Время жизни кэша, секунд <input type="number" name="cache_ttl" value="<?= e(setting('cache_ttl', '3600')) ?>"> <span class="muted">кэш сбрасывается автоматически при любом изменении в админке</span></label>
 		</div>
+
+		<div class="panel">
+			<h2>Фильтр в каталоге</h2>
+			<label class="check"><input type="checkbox" name="filter_enabled" value="1" <?= setting('filter_enabled', '1') === '1' ? 'checked' : '' ?>> Показывать фильтр по параметрам в разделах каталога</label>
+			<p class="muted" style="margin:6px 0 0">Сами параметры задаются для каждого раздела: «Каталог товаров» → «Параметры».
+			Вид фильтра можно изменить в шаблоне <code>templates/filter.php</code>.</p>
+		</div>
+	</div>
 
 		<div class="panel">
 			<h2>Вставки в код</h2>

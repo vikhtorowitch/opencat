@@ -17,12 +17,14 @@ if (!empty(config()['debug'])) ini_set('display_errors', '1');
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
 require ROOT . '/core/images.php';
+require ROOT . '/core/params.php';
 require ROOT . '/core/seo.php';
 
 $secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $secureCookie]);
 session_start();
 load_settings();
+ensure_schema();
 
 /** Экранированный вывод в админке */
 function a_url(string $file): string {

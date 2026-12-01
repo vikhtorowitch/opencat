@@ -154,6 +154,26 @@ label textarea { max-width: 640px; }
 .footer-col a { display: block; margin: 3px 0; }
 .copyright { margin-left: auto; }
 
+/* ---------- Параметры товара и фильтр ---------- */
+.param-filter { background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 16px 18px; margin: 0 0 22px; }
+.pf-title { font-weight: 600; margin-bottom: 12px; font-size: 16px; }
+.pf-group { margin-bottom: 14px; }
+.pf-name { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.pf-unit { color: var(--c-muted); font-weight: 400; font-size: 13px; }
+.pf-range { display: flex; align-items: center; gap: 6px; }
+.pf-range input { width: 90px; }
+.pf-dash { color: var(--c-muted); }
+.pf-list .pf-check { display: flex; align-items: center; gap: 7px; margin: 3px 0; font-size: 14px; cursor: pointer; }
+.pf-list .pf-check input { width: auto; }
+.param-filter select { max-width: 220px; }
+.pf-actions { display: flex; gap: 8px; margin-top: 4px; }
+
+.product-params { margin: 26px 0; }
+.param-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.param-table th { text-align: left; width: 38%; color: var(--c-muted); font-weight: 500; padding: 7px 14px 7px 0; vertical-align: top; }
+.param-table td { padding: 7px 0; }
+.param-table tr { border-bottom: 1px solid var(--c-border); }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 720px) {
 	.product-page { grid-template-columns: 1fr; }

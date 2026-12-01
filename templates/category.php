@@ -1,4 +1,4 @@
-<?php /* category.php — страница раздела каталога. Переменные: $cat (или null), $subs, $products, $total, $page, $per, $path, $bc */ ?>
+<?php /* category.php — страница раздела каталога. Переменные: $cat (или null), $subs, $products, $total, $page, $per, $path, $bc, $filter_groups, $filter_values, $filter_action, $filter_reset, $filter_page_params */ ?>
 <?= $bc ?? '' ?>
 
 <?php if ($cat): ?>
@@ -22,6 +22,12 @@
 </div>
 <?php endif; ?>
 
+<?php if (!empty($filter_groups)): ?>
+<div class="cat-filter">
+        <?= params_filter_html($filter_groups, $filter_values ?? [], $filter_action ?? url($path), $filter_reset ?? url($path)) ?>
+</div>
+<?php endif; ?>
+
 <?php if ($products): ?>
 <div class="grid products-grid">
         <?php foreach ($products as $p): ?>
@@ -34,7 +40,7 @@
         </a>
         <?php endforeach; ?>
 </div>
-<?= paginate($total, $page, $per, $path) ?>
+<?= paginate($total, $page, $per, $path, $filter_page_params ?? []) ?>
 <?php elseif (!$subs && $cat): ?>
-<p class="muted">В этом разделе пока нет товаров.</p>
+<p class="muted"><?= !empty($filter_active) ? 'По выбранным параметрам товаров нет. Попробуйте изменить фильтр.' : 'В этом разделе пока нет товаров.' ?></p>
 <?php endif; ?>

@@ -13,6 +13,32 @@ function cat_subtree_count(int $cid, array $tree, array $counts): int {
 	return $n;
 }
 
+/** Сохранить значения параметров товара (только параметры его раздела) */
+function catalog_save_params(int $pid, int $catId): void {
+	$post = (array)($_POST['param'] ?? []);
+	$list = params_by_category($catId);
+	$keep = [];
+	foreach ($list as $pp) {
+		$ppid = (int)$pp['id'];
+		$keep[] = $ppid;
+		$v = (isset($post[$ppid]) && is_scalar($post[$ppid])) ? trim((string)$post[$ppid]) : '';
+		if ($pp['type'] === 'bool' && $v !== '0' && $v !== '1') $v = '';
+		if ($pp['type'] === 'number') {
+			$v = str_replace(',', '.', $v);
+			if ($v !== '' && !is_numeric($v)) $v = '';
+		}
+		q("DELETE FROM product_params WHERE product_id=? AND param_id=?", [$pid, $ppid]);
+		if ($v !== '') q("INSERT INTO product_params (product_id, param_id, value) VALUES (?,?,?)", [$pid, $ppid, $v]);
+	}
+	// если товар перенесли в другой раздел — убираем значения чужих параметров
+	if ($keep) {
+		$ph = implode(',', array_fill(0, count($keep), '?'));
+		q("DELETE FROM product_params WHERE product_id=? AND param_id NOT IN ($ph)", array_merge([$pid], $keep));
+	} else {
+		q("DELETE FROM product_params WHERE product_id=?", [$pid]);
+	}
+}
+
 /** Опции для select «родительский раздел» (без себя и своих потомков) */
 function cat_options(array $tree, array $ids, int $selected, int $selfId, array $forbidden, int $level = 0): void {
 	foreach ($ids as $cid) {
@@ -44,6 +70,7 @@ function cat_tree_rows(array $tree, array $ids, array $counts, int $level, int $
 			</td>
 			<td class="ta-r nowrap">
 				<a class="btn btn-sm" href="catalog.php?cat=<?= (int)$c['id'] ?>">Товары</a>
+				<a class="btn btn-sm" href="params.php?cat=<?= (int)$c['id'] ?>">Параметры</a>
 				<a class="btn btn-sm" href="catalog.php?a=cat_edit&parent=<?= (int)$c['id'] ?>">+ подраздел</a>
 				<a class="btn btn-sm" href="catalog.php?a=cat_edit&id=<?= (int)$c['id'] ?>">Изменить</a>
 				<form method="post" class="inline" onsubmit="return confirm('Удалить раздел «<?= e($c['title']) ?>»?');">
@@ -119,6 +146,9 @@ if (is_post()) {
 		}
 		$old = q1("SELECT image FROM categories WHERE id=?", [$cid]);
 		if ($old && $old['image']) img_unlink($old['image']);
+		// параметры раздела и их значения
+		q("DELETE FROM product_params WHERE param_id IN (SELECT id FROM params WHERE category_id=?)", [$cid]);
+		q("DELETE FROM params WHERE category_id=?", [$cid]);
 		q("DELETE FROM categories WHERE id=?", [$cid]);
 		flash('Раздел удалён');
 		cache_clear();
@@ -160,6 +190,7 @@ if (is_post()) {
 			$vals[] = now();
 			$vals[] = $pid;
 			q("UPDATE products SET category_id=?, title=?, slug=?, sku=?, price=?, short_description=?, description=?, images=?, seo_title=?, seo_description=?, is_active=?, sort=?, updated_at=? WHERE id=?", $vals);
+			catalog_save_params($pid, $catId);
 			flash('Товар сохранён');
 			cache_clear();
 			redirect('catalog.php?cat=' . $catId . '&a=prod_edit&id=' . $pid);
@@ -167,6 +198,8 @@ if (is_post()) {
 		$vals[] = now();
 		$vals[] = now();
 		q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, seo_title, seo_description, is_active, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", $vals);
+		$pid = (int)last_id();
+		catalog_save_params($pid, $catId);
 		flash('Товар добавлен');
 		cache_clear();
 		redirect('catalog.php?cat=' . $catId);
@@ -178,6 +211,7 @@ if (is_post()) {
 		$old = q1("SELECT images FROM products WHERE id=?", [$pid]);
 		if ($old) {
 			foreach (json_decode((string)$old['images'], true) ?: [] as $f) img_unlink($f);
+			q("DELETE FROM product_params WHERE product_id=?", [$pid]);
 			q("DELETE FROM products WHERE id=?", [$pid]);
 			flash('Товар удалён');
 		}
@@ -292,6 +326,51 @@ elseif ($a === 'prod_edit'):
 			<input type="file" name="imgs[]" multiple accept="image/*">
 		</fieldset>
 
+		<?php
+		// Параметры товара: показываем группу выбранного раздела
+		$curVals = $p ? param_values((int)$p['id']) : [];
+		$byCat = [];
+		foreach (q("SELECT * FROM params ORDER BY category_id, sort, id")->fetchAll() as $pp) {
+			$byCat[(int)$pp['category_id']][] = $pp;
+		}
+		?>
+		<?php if ($byCat): ?>
+		<fieldset class="param-box">
+			<legend>Характеристики</legend>
+			<p class="muted" style="margin-top:0">
+				Набор параметров зависит от раздела.
+				<a href="params.php?cat=<?= (int)$catId ?>">Настроить параметры раздела</a>
+			</p>
+			<?php foreach ($byCat as $pcid => $plist): ?>
+			<div class="param-group" data-param-group="<?= (int)$pcid ?>" style="<?= $pcid === $catId ? '' : 'display:none' ?>">
+				<?php foreach ($plist as $pp): $pv = $curVals[(int)$pp['id']] ?? ''; ?>
+				<label><?= e($pp['name']) ?><?php if ((string)$pp['unit'] !== ''): ?> <span class="muted">(<?= e($pp['unit']) ?>)</span><?php endif; ?>
+					<?php if ($pp['type'] === 'bool'): ?>
+						<select name="param[<?= (int)$pp['id'] ?>]">
+							<option value="">—</option>
+							<option value="1"<?= $pv === '1' ? ' selected' : '' ?>>Да</option>
+							<option value="0"<?= $pv === '0' ? ' selected' : '' ?>>Нет</option>
+						</select>
+					<?php elseif ($pp['type'] === 'list'): ?>
+						<select name="param[<?= (int)$pp['id'] ?>]">
+							<option value="">—</option>
+							<?php foreach (param_options($pp['options']) as $opt): ?>
+							<option value="<?= e($opt) ?>"<?= $pv === $opt ? ' selected' : '' ?>><?= e($opt) ?></option>
+							<?php endforeach; ?>
+						</select>
+					<?php elseif ($pp['type'] === 'number'): ?>
+						<input type="number" step="any" name="param[<?= (int)$pp['id'] ?>]" value="<?= e($pv) ?>">
+					<?php else: ?>
+						<input type="text" name="param[<?= (int)$pp['id'] ?>]" value="<?= e($pv) ?>">
+					<?php endif; ?>
+				</label>
+				<?php endforeach; ?>
+			</div>
+			<?php endforeach; ?>
+			<p class="muted">Пустое значение — параметр не выводится в карточке.</p>
+		</fieldset>
+		<?php endif; ?>
+
 		<fieldset class="seo-box">
 			<legend>SEO (можно оставить пустым — заполнится автоматически)</legend>
 			<label>Title <input name="seo_title" value="<?= e($p['seo_title'] ?? '') ?>" placeholder="По умолчанию: «<?= e($p['title'] ?? '') ?> — <?= e(setting('site_name')) ?>»"></label>
@@ -339,7 +418,10 @@ else:
 				<td class="muted" title="без раздела: <?= (int)($counts[0] ?? 0) ?>, в разделах: <?= (int)($totalAll - ($counts[0] ?? 0)) ?>">
 					<?= (int)($counts[0] ?? 0) ?><?php if ($totalAll - ($counts[0] ?? 0) > 0): ?> <span class="cat-deep">+<?= (int)($totalAll - ($counts[0] ?? 0)) ?></span><?php endif; ?>
 				</td>
-				<td class="ta-r nowrap"><a class="btn btn-sm" href="catalog.php?a=cat_edit&parent=0">+ Раздел</a></td>
+				<td class="ta-r nowrap">
+					<a class="btn btn-sm" href="catalog.php?a=cat_edit&parent=0">+ Раздел</a>
+					<a class="btn btn-sm" href="params.php?cat=0">Параметры</a>
+				</td>
 			</tr>
 			<?php if ($tree['root']): cat_tree_rows($tree, $tree['root'], $counts, 0, $sel); ?>
 			<?php else: ?><tr><td colspan="3" class="muted">Разделов пока нет — добавьте первый.</td></tr><?php endif; ?>

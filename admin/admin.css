@@ -141,6 +141,8 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .cat-deep { color: #94a3b8; font-size: 12px; }
 .nowrap { white-space: nowrap; }
 .cat-tree .btn + .btn { margin-left: 4px; }
+.param-box .param-group label { margin-bottom: 10px; }
+.param-box .param-group select { max-width: 320px; }
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 860px) {

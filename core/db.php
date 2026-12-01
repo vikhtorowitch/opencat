@@ -38,7 +38,7 @@ function sql_prefix(string $sql): string {
 	if ($p === '') return $sql;
 	static $names = null;
 	if ($names === null) {
-		$names = ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects'];
+		$names = ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects', 'params', 'product_params'];
 	}
 	return (string)preg_replace('/\b(' . implode('|', $names) . ')\b/', $p . '$1', $sql);
 }

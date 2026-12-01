@@ -111,10 +111,24 @@ function render_catalog_root(): void {
 function render_category(array $cat): void {
         $path = cat_url($cat);
         $page = max(1, (int)($_GET['page'] ?? 1));
+
+        // фильтр по параметрам
+        $pf = (array)($_GET['pf'] ?? []);
+        $fgroups = [];
+        $fconds = [];
+        $fbind = [];
+        if (setting('filter_enabled', '1') === '1') {
+                $fgroups = params_filter_groups((int)$cat['id']);
+                list($fconds, $fbind) = params_filter_conditions($fgroups, $pf);
+        }
+        $filterActive = (bool)$fconds;
+
+        // при активном фильтре canonical ведёт на «чистый» раздел и страница закрыта от индексации
         $canonPath = $path . ($page > 1 ? '?page=' . $page : '');
         ctx(title_of($cat['title'], $cat['seo_title']),
                 $cat['seo_description'] !== '' ? $cat['seo_description'] : excerpt($cat['description']),
-                $canonPath);
+                $filterActive ? $path : $canonPath);
+        if ($filterActive) ctx_noindex('noindex,follow');
         $bc = breadcrumbs(cat_crumbs($cat));
 
         $subs = [];
@@ -125,13 +139,30 @@ function render_category(array $cat): void {
         $ids = cat_descendants((int)$cat['id']);
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $per = max(1, (int)setting('per_page', '12'));
-        $total = (int)qv("SELECT COUNT(*) FROM products WHERE is_active=1 AND category_id IN ($ph)", $ids);
+
+        $where = "is_active=1 AND category_id IN ($ph)";
+        $bind = $ids;
+        if ($fconds) {
+                $where .= ' AND ' . implode(' AND ', $fconds);
+                $bind = array_merge($bind, $fbind);
+        }
+
+        $total = (int)qv("SELECT COUNT(*) FROM products WHERE $where", $bind);
         $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
         if ($page > 1 && $page > $totalPages) { render_404(); return; }
         $offset = ($page - 1) * $per;
-        $products = q("SELECT * FROM products WHERE is_active=1 AND category_id IN ($ph) ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $ids);
+        $products = q("SELECT * FROM products WHERE $where ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $bind);
 
-        view('category', ['cat' => $cat, 'subs' => $subs, 'products' => $products, 'total' => $total, 'page' => $page, 'per' => $per, 'path' => $path, 'bc' => $bc]);
+        view('category', [
+                'cat' => $cat, 'subs' => $subs, 'products' => $products, 'total' => $total,
+                'page' => $page, 'per' => $per, 'path' => $path, 'bc' => $bc,
+                'filter_groups' => $fgroups,
+                'filter_values' => $pf,
+                'filter_active' => $filterActive,
+                'filter_action' => url($path),
+                'filter_reset' => url($path),
+                'filter_page_params' => $filterActive ? ['pf' => $pf] : [],
+        ]);
 }
 
 function render_product(array $p): void {
@@ -146,6 +177,21 @@ function render_product(array $p): void {
                 $c[] = ['title' => $p['title']];
                 return $c;
         })());
+
+        // параметры товара: только видимые в карточке
+        $pParams = params_by_category((int)$p['category_id']);
+        $pValues = param_values((int)$p['id']);
+        $paramRows = [];
+        foreach ($pParams as $pp) {
+                if (empty($pp['in_card'])) continue;
+                $disp = param_display($pp, $pValues[(int)$pp['id']] ?? '');
+                if ($disp === '') continue;
+                $paramRows[] = [
+                        'id' => (int)$pp['id'], 'code' => (string)$pp['code'], 'name' => (string)$pp['name'],
+                        'type' => (string)$pp['type'], 'unit' => (string)($pp['unit'] ?? ''),
+                        'value' => $disp, 'raw' => (string)($pValues[(int)$pp['id']] ?? ''),
+                ];
+        }
 
         $ld = [
                 '@context' => 'https://schema.org',
@@ -163,6 +209,11 @@ function render_product(array $p): void {
         $ldImages = array_values(array_filter(array_map('img_abs', $imgs)));
         if ($ldImages) $ld['image'] = $ldImages;
         if (!empty($p['sku'])) $ld['sku'] = $p['sku'];
+        if ($paramRows) {
+                $ld['additionalProperty'] = array_map(function ($r) {
+                        return ['@type' => 'PropertyValue', 'name' => $r['name'], 'value' => $r['value']];
+                }, $paramRows);
+        }
         ctx_jsonld($ld);
 
         $related = [];
@@ -175,7 +226,10 @@ function render_product(array $p): void {
                 $related = q("SELECT * FROM products WHERE is_active=1 AND category_id IN ($ph) AND id<>? ORDER BY id DESC LIMIT 4", $params);
         }
 
-        view('product', ['p' => $p, 'imgs' => $imgs, 'bc' => $bc, 'related' => $related, 'path' => $path]);
+        view('product', [
+                'p' => $p, 'imgs' => $imgs, 'bc' => $bc, 'related' => $related, 'path' => $path,
+                'param_rows' => $paramRows, 'params' => $pParams, 'param_values' => $pValues,
+        ]);
 }
 
 function render_page(string $slug): void {

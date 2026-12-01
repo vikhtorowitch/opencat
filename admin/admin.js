@@ -56,4 +56,27 @@
 			inp.parentNode.insertBefore(img, inp.nextSibling);
 		});
 	});
+
+	// Характеристики товара: показываем набор параметров выбранного раздела
+	document.querySelectorAll('select[name="category_id"]').forEach(function (sel) {
+		function syncParams() {
+			document.querySelectorAll('[data-param-group]').forEach(function (g) {
+				g.style.display = g.getAttribute('data-param-group') === sel.value ? '' : 'none';
+			});
+		}
+		sel.addEventListener('change', syncParams);
+		syncParams();
+	});
+
+	// Параметры: показываем поле единиц/вариантов в зависимости от типа
+	document.querySelectorAll('select[name="type"]').forEach(function (sel) {
+		function syncType() {
+			document.querySelectorAll('[data-type-only]').forEach(function (el) {
+				var types = el.getAttribute('data-type-only').split(' ');
+				el.style.display = types.indexOf(sel.value) !== -1 ? '' : 'none';
+			});
+		}
+		sel.addEventListener('change', syncType);
+		syncType();
+	});
 })();

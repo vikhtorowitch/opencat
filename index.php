@@ -19,6 +19,7 @@ require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
 require ROOT . '/core/images.php';
 require ROOT . '/core/cart.php';
+require ROOT . '/core/params.php';
 require ROOT . '/core/seo.php';
 require ROOT . '/core/render.php';
 
@@ -30,6 +31,7 @@ session_start();
 normalize_request();
 
 load_settings();
+ensure_schema();
 
 $GLOBALS['nocache'] = false;
 $path = current_path();
