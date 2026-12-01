@@ -39,6 +39,10 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 
 	<div class="product-info">
 		<h1><?= e($p['title']) ?></h1>
+		<div class="product-marks">
+			<?php if (!empty($p['is_hit'])): ?><span class="badge badge-hit">Хит</span><?php endif; ?>
+			<?php if (!empty($p['is_new'])): ?><span class="badge badge-new">Новинка</span><?php endif; ?>
+		</div>
 		<?php if ($p['sku']): ?><div class="sku">Артикул: <?= e($p['sku']) ?></div><?php endif; ?>
 		<div class="price product-price"><?= money($p['price']) ?></div>
 

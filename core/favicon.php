@@ -12,7 +12,7 @@ function favicon_path(): string {
 	if ($f !== '' && strpos($f, '/') === false && strpos($f, '\\') === false && is_file(ROOT . '/uploads/' . $f)) {
 		return ROOT . '/uploads/' . $f;
 	}
-	return ROOT . '/assets/favicon.ico';
+	return ROOT . '/assets/favicon-site.ico';
 }
 
 function favicon_is_custom(): bool {
@@ -32,7 +32,7 @@ function favicon_url(): string {
 	$p = favicon_path();
 	$v = favicon_version($p);
 	if (favicon_is_custom()) return url('/uploads/' . favicon_setting()) . '?v=' . $v;
-	return url('/assets/favicon.ico') . '?v=' . $v;
+	return url('/assets/favicon-site.ico') . '?v=' . $v;
 }
 
 /** Версия файла: время изменения + размер (меняется при любой замене) */
@@ -46,8 +46,8 @@ function favicon_version(string $path): string {
 /** PNG 180×180 для apple-touch-icon: своя иконка или логотип CMS по умолчанию */
 function favicon_apple_url(): string {
 	if (!favicon_is_custom()) {
-		$p = ROOT . '/assets/logo-180.png';
-		return is_file($p) ? url('/assets/logo-180.png') . '?v=' . favicon_version($p) : '';
+		$p = ROOT . '/assets/logo-site-180.png';
+		return is_file($p) ? url('/assets/logo-site-180.png') . '?v=' . favicon_version($p) : '';
 	}
 	$f = favicon_setting();
 	$base = pathinfo($f, PATHINFO_FILENAME);

@@ -18,6 +18,8 @@ function route_dispatch(string $p): void {
                         break;
                 case 'search': render_search((string)($_GET['q'] ?? '')); return;
                 case 'contacts': render_contacts(); return;
+                case 'callback': render_callback('callback'); return;
+                case 'price': render_callback('price'); return;
                 case 'cart': route_cart(array_slice($segs, 1)); return;
                 case 'sitemap.xml': render_sitemap(); return;
                 case 'robots.txt': render_robots(); return;
@@ -97,8 +99,13 @@ function render_home(): void {
                 if (setting('address') !== '') $org['address'] = ['@type' => 'PostalAddress', 'streetAddress' => setting('address')];
                 ctx_jsonld($org);
         }
-        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT 8");
-        view('home', ['products' => $products, 'hero' => '/assets/demo/hero.jpg']);
+        $featured = q("SELECT * FROM products WHERE is_active=1 AND is_featured=1 ORDER BY sort, id DESC LIMIT 8");
+        if (!$featured) $featured = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT 8");
+
+        $roots = [];
+        foreach (categories_tree()['root'] as $id) $roots[] = cat_by($id);
+
+        view('home', ['products' => $featured, 'roots' => $roots, 'hero' => '/assets/demo/hero.jpg']);
 }
 
 function render_catalog_root(): void {
@@ -234,6 +241,60 @@ function render_product(array $p): void {
                 'p' => $p, 'imgs' => $imgs, 'bc' => $bc, 'related' => $related, 'path' => $path,
                 'param_rows' => $paramRows, 'params' => $pParams, 'param_values' => $pValues,
                 'variants' => variants_of((int)$p['id']),
+        ]);
+}
+
+/**
+ * Форма обратной связи (обратный звонок / оптовый прайс).
+ * Сохраняется как заказ без товаров с пометкой — чтобы было видно в админке.
+ */
+function render_callback(string $kind): void {
+        global $nocache;
+        $nocache = true;
+
+        $isPrice = $kind === 'price';
+        $title = $isPrice ? 'Получить оптовый прайс' : 'Заказать звонок';
+        $marker = $isPrice ? 'Запрос оптового прайса' : 'Обратный звонок';
+        $errors = [];
+        $sent = false;
+
+        if (is_post()) {
+                check_public_csrf();
+                $name = trim($_POST['name'] ?? '');
+                $phone = trim($_POST['phone'] ?? '');
+                $email = trim($_POST['email'] ?? '');
+
+                if ($name === '') $errors[] = 'Укажите имя.';
+                if ($phone === '') $errors[] = 'Укажите телефон.';
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Проверьте e-mail.';
+                if (!$errors && !rate_limit('callback:' . client_ip(), 5, 600)) {
+                        $errors[] = 'Слишком много заявок. Попробуйте позже.';
+                }
+
+                if (!$errors) {
+                        $comment = $marker
+                                . ($email !== '' ? "\nE-mail: " . $email : '')
+                                . ($isPrice ? "\nЗапрошен оптовый прайс." : '');
+                        q("INSERT INTO orders (customer_name, phone, email, comment, total, status, created_at) VALUES (?,?,?,?,0,'new',?)",
+                                [$name, $phone, $email, $comment, now()]);
+                        $oid = (int)last_id();
+
+                        $to = setting('notify_email', setting('email'));
+                        if ($to) {
+                                @mail($to, $marker . ' — ' . setting('site_name'),
+                                        "Заявка №$oid ($marker)\nИмя: $name\nТелефон: $phone"
+                                        . ($email !== '' ? "\nE-mail: $email" : ''),
+                                        'From: no-reply@' . preg_replace('#^https?://#', '', site_url()));
+                        }
+                        $sent = true;
+                }
+        }
+
+        ctx(title_of($title), '', '/' . $kind);
+        ctx_noindex('noindex,follow');
+        view('callback', [
+                'kind' => $kind, 'title' => $title, 'marker' => $marker,
+                'errors' => $errors, 'sent' => $sent, 'is_price' => $isPrice,
         ]);
 }
 

@@ -39,14 +39,21 @@ function ensure_schema(): void {
 	if ($done) return;
 	$done = true;
 	$v = (int)setting('db_version', '1');
-	if ($v >= 3) return;
+	if ($v >= 4) return;
 	try {
-		foreach (params_schema() as $sql) db()->exec(sql_prefix($sql));
-		foreach (variants_schema() as $sql) db()->exec(sql_prefix($sql));
-		// колонки варианта в позициях заказа
-		ensure_column('order_items', 'variant_id', db_driver() === 'mysql' ? 'INT UNSIGNED DEFAULT 0' : 'INTEGER DEFAULT 0');
-		ensure_column('order_items', 'variant_name', db_driver() === 'mysql' ? 'VARCHAR(190)' : 'TEXT');
-		setting_save('db_version', '3');
+		if ($v < 3) {
+			foreach (params_schema() as $sql) db()->exec(sql_prefix($sql));
+			foreach (variants_schema() as $sql) db()->exec(sql_prefix($sql));
+			// колонки варианта в позициях заказа
+			ensure_column('order_items', 'variant_id', db_driver() === 'mysql' ? 'INT UNSIGNED DEFAULT 0' : 'INTEGER DEFAULT 0');
+			ensure_column('order_items', 'variant_name', db_driver() === 'mysql' ? 'VARCHAR(190)' : 'TEXT');
+			setting_save('db_version', '3');
+		}
+		// метки товара: хит, новинка, популярный
+		ensure_column('products', 'is_hit', 'TINYINT DEFAULT 0');
+		ensure_column('products', 'is_new', 'TINYINT DEFAULT 0');
+		ensure_column('products', 'is_featured', 'TINYINT DEFAULT 0');
+		setting_save('db_version', '4');
 	} catch (Throwable $e) {
 		// база недоступна/только для чтения — не мешаем сайту работать
 	}
@@ -145,6 +152,8 @@ function params_filter_groups(int $cid): array {
 				'unit'    => (string)($r['unit'] ?? ''),
 				'options' => [],
 				'ids'     => [],
+				'min'     => null,
+				'max'     => null,
 			];
 		}
 		$groups[$key]['ids'][] = (int)$r['id'];
@@ -157,6 +166,19 @@ function params_filter_groups(int $cid): array {
 			$groups[$key]['unit'] = (string)$r['unit'];
 		}
 	}
+
+	// границы для числовых параметров — из реальных значений товаров (для ползунка)
+	foreach ($groups as $key => $g) {
+		if ($g['type'] !== 'number' || !$g['ids']) continue;
+		$ph2 = implode(',', array_fill(0, count($g['ids']), '?'));
+		$r = q1("SELECT MIN(CAST(value AS DECIMAL(20,6))) AS mn, MAX(CAST(value AS DECIMAL(20,6))) AS mx
+			FROM product_params WHERE param_id IN ($ph2) AND value <> ''", $g['ids']);
+		if ($r && $r['mn'] !== null) {
+			$groups[$key]['min'] = (float)$r['mn'];
+			$groups[$key]['max'] = (float)$r['mx'];
+		}
+	}
+
 	return array_values($groups);
 }
 

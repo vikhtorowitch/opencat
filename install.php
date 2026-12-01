@@ -56,7 +56,7 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey VARCHAR(64) NOT NULL PRIMARY KEY, svalue TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, login VARCHAR(64) NOT NULL UNIQUE, pass_hash VARCHAR(255) NOT NULL, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}categories (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, description TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY parent_id (parent_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE IF NOT EXISTS {$p}products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, is_hit TINYINT DEFAULT 0, is_new TINYINT DEFAULT 0, is_featured TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}pages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, in_menu TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}news (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), published_at DATETIME, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -71,7 +71,7 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}users (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, created_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}categories (id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT, seo_title TEXT, seo_description TEXT, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS {$p}products (id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, sku TEXT, price NUMERIC DEFAULT 0, short_description TEXT, description TEXT, images TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
+                "CREATE TABLE IF NOT EXISTS {$p}products (id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER DEFAULT 0, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, sku TEXT, price NUMERIC DEFAULT 0, short_description TEXT, description TEXT, images TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, is_hit INTEGER DEFAULT 0, is_new INTEGER DEFAULT 0, is_featured INTEGER DEFAULT 0, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, in_menu INTEGER DEFAULT 0, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}news (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, published_at TEXT, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_name TEXT, phone TEXT, email TEXT, comment TEXT, total NUMERIC DEFAULT 0, status TEXT DEFAULT 'new', created_at TEXT)",
@@ -233,12 +233,12 @@ if (is_post() && !$installed) {
                                 'site_url' => $siteUrl,
                                 'meta_title_tpl' => '{title} — {site}',
                                 'meta_desc_default' => '',
-                                'home_title' => 'Каталог продукции',
-                                'home_text' => 'Стильные решения для вашего бизнеса. Фанерные ящики, подарочная упаковка и корпоративные наборы с логотипом.',
+                                'home_title' => 'Ящики из фанеры оптом',
+                                'home_text' => 'Стильная упаковка. Декор. Плетёные изделия.',
                                 'phone' => '+7 (495) 123-45-67', 'email' => 'hello@yashiki-fanera.ru', 'address' => 'Москва, ул. Фанерная, 1', 'worktime' => 'Пн–Пт 9:00–19:00', 'notify_email' => '',
                                 'currency' => '₽', 'currency_code' => 'RUB', 'per_page' => '12',
                                 'cache_enabled' => '1', 'cache_ttl' => '3600',
-                                'filter_enabled' => '1', 'db_version' => '3',
+                                'filter_enabled' => '1', 'db_version' => '4',
                                 'head_code' => '', 'robots_extra' => '',
                         ];
                         $st = $pdo->prepare($values['driver'] === 'sqlite'
@@ -296,8 +296,12 @@ if (is_post() && !$installed) {
                                                 $name = 'demo-' . $i . '-' . substr(md5($file), 0, 6) . '.jpg';
                                                 if (@copy(ROOT . '/assets/demo/' . $file, ROOT . '/uploads/' . $name)) $images[] = $name;
                                         }
-                                        $pdo->prepare("INSERT INTO {$p}products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?)")
-                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode($images, JSON_UNESCAPED_UNICODE), $i + 1, $now, $now]);
+                                        // метки: первые два — хит и новинка, почти все — в «Популярные товары»
+                                        $isHit = in_array($i, [0, 3], true) ? 1 : 0;
+                                        $isNew = in_array($i, [1, 5], true) ? 1 : 0;
+                                        $isFeatured = $i < 4 ? 1 : 0;
+                                        $pdo->prepare("INSERT INTO {$p}products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)")
+                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode($images, JSON_UNESCAPED_UNICODE), $i + 1, $isHit, $isNew, $isFeatured, $now, $now]);
                                 }
 
                                 // параметры для фильтра (свои у каждой группы разделов)
@@ -353,8 +357,10 @@ if (is_post() && !$installed) {
                         if ((int)$pdo->query("SELECT COUNT(*) FROM {$p}pages")->fetchColumn() === 0) {
                                 $pages = [
                                         ['О производстве', 'o-proizvodstve', '<p>Мы производим фанерную упаковку и ящики на собственном производстве: раскрой, сборка, шлифовка и лазерная гравировка. Работаем с 2020 года, делаем небольшие партии и серийные заказы.</p><h3>Почему нас выбирают</h3><ul><li>Натуральная фанера и аккуратная сборка</li><li>Гравировка логотипа и брендирование</li><li>Индивидуальные размеры под ваш набор</li></ul>', 1],
+                                        ['Оптовым покупателям', 'optovym-pokupatelyam', '<p>Работаем с корпоративными клиентами: подарочные наборы, упаковка для маркетплейсов, сувенирная продукция. Минимальная партия — 20 шт.</p><p>Пришлите логотип и пожелания — рассчитаем стоимость и сроки.</p><p><a href="/price">Получить оптовый прайс</a></p>', 1],
+                                        ['Изготовление на заказ', 'izgotovlenie-na-zakaz', '<p>Изготовим ящики под ваши размеры, с гравировкой и брендированием. Минимальная партия — 20 шт., срок — 3–5 дней.</p><p><a href="/callback">Заказать звонок</a></p>', 1],
                                         ['Доставка и оплата', 'dostavka-i-oplata', '<h3>Доставка</h3><p>По Москве — курьером на следующий день. В регионы — транспортной компанией, 3–7 дней. Самовывоз со склада.</p><h3>Оплата</h3><p>Для юридических лиц — по счёту. Для частных — картой онлайн или наличными при получении.</p>', 1],
-                                        ['Оптовым покупателям', 'optovym-pokupatelyam', '<p>Работаем с корпоративными клиентами: подарочные наборы, упаковка для маркетплейсов, сувенирная продукция. Минимальная партия — 20 шт.</p><p>Пришлите логотип и пожелания — рассчитаем стоимость и сроки.</p>', 1],
+                                        ['Портфолио', 'portfolio', '<p>Здесь можно показать примеры работ: корпоративные наборы, упаковка для маркетплейсов, подарочные коллекции.</p>', 1],
                                 ];
                                 foreach ($pages as $d) {
                                         $pdo->prepare("INSERT INTO {$p}pages (title, slug, content, in_menu, is_active, created_at, updated_at) VALUES (?,?,?,?,'1',?,?)")

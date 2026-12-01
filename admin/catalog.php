@@ -248,6 +248,7 @@ if (is_post()) {
 			trim($_POST['short_description'] ?? ''), sanitize_html($_POST['description'] ?? ''), $imagesJson,
 			trim($_POST['seo_title'] ?? ''), trim($_POST['seo_description'] ?? ''),
 			isset($_POST['is_active']) ? 1 : 0, (int)($_POST['sort'] ?? 0),
+			isset($_POST['is_hit']) ? 1 : 0, isset($_POST['is_new']) ? 1 : 0, isset($_POST['is_featured']) ? 1 : 0,
 		];
 
 		$oldCat = null;
@@ -257,7 +258,7 @@ if (is_post()) {
 
 			$vals[] = now();
 			$vals[] = $pid;
-			q("UPDATE products SET category_id=?, title=?, slug=?, sku=?, price=?, short_description=?, description=?, images=?, seo_title=?, seo_description=?, is_active=?, sort=?, updated_at=? WHERE id=?", $vals);
+			q("UPDATE products SET category_id=?, title=?, slug=?, sku=?, price=?, short_description=?, description=?, images=?, seo_title=?, seo_description=?, is_active=?, sort=?, is_hit=?, is_new=?, is_featured=?, updated_at=? WHERE id=?", $vals);
 			catalog_save_params($pid, $catId);
 			catalog_save_variants($pid);
 
@@ -271,7 +272,7 @@ if (is_post()) {
 		}
 		$vals[] = now();
 		$vals[] = now();
-		q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, seo_title, seo_description, is_active, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", $vals);
+		q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, seo_title, seo_description, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", $vals);
 		$pid = (int)last_id();
 		catalog_save_params($pid, $catId);
 		catalog_save_variants($pid);
@@ -527,6 +528,13 @@ elseif ($a === 'prod_edit'):
 		<label>Порядок в разделе <input type="number" name="sort" min="1" value="<?= (int)($p['sort'] ?? 0) ?>">
 			<span class="muted">1 — первый. Если номер занят, товар встанет на него, а остальные сдвинутся. Пусто — в конец.</span></label>
 		<label class="check"><input type="checkbox" name="is_active" value="1" <?= (!isset($p['is_active']) || $p['is_active']) ? 'checked' : '' ?>> Показывать на сайте</label>
+
+		<fieldset class="marks-box">
+			<legend>Метки и витрина</legend>
+			<label class="check"><input type="checkbox" name="is_hit" value="1" <?= !empty($p['is_hit']) ? 'checked' : '' ?>> <span class="mark-hit">Хит</span> <span class="muted">— плашка на карточке</span></label>
+			<label class="check"><input type="checkbox" name="is_new" value="1" <?= !empty($p['is_new']) ? 'checked' : '' ?>> <span class="mark-new">Новинка</span> <span class="muted">— плашка на карточке</span></label>
+			<label class="check"><input type="checkbox" name="is_featured" value="1" <?= !empty($p['is_featured']) ? 'checked' : '' ?>> <span class="mark-pop">Популярный</span> <span class="muted">— выводится в блоке «Популярные товары» на главной</span></label>
+		</fieldset>
 
 		<button class="btn btn-pri" type="submit">Сохранить товар</button>
 		<a class="btn" href="catalog.php?cat=<?= (int)$catId ?>">Отмена</a>

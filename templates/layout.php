@@ -26,30 +26,25 @@
 <header class="site-header">
         <div class="wrap header-in">
                 <a class="logo" href="<?= e(url('/')) ?>">
-                        <img src="<?= e(url('/assets/logo.png')) ?>" alt="" width="34" height="34">
+                        <img src="<?= e(url('/assets/logo-site.png')) ?>" alt="" width="40" height="40">
                         <span><?= e(setting('site_name')) ?></span>
                 </a>
                 <nav class="header-nav" aria-label="Верхнее меню">
-                        <a href="<?= e(url('/catalog')) ?>">Каталог</a>
-                        <a href="<?= e(url('/news')) ?>">Новости</a>
+                        <?php foreach (q("SELECT title, slug FROM pages WHERE is_active=1 ORDER BY sort, id") as $pg): ?>
+                        <a href="<?= e(url('/' . $pg['slug'])) ?>"><?= e($pg['title']) ?></a>
+                        <?php endforeach; ?>
+                        <a href="<?= e(url('/news')) ?>">Статьи</a>
                         <a href="<?= e(url('/contacts')) ?>">Контакты</a>
                 </nav>
                 <?php if (setting('phone')): ?>
                 <div class="header-phone">
                         <strong><?= e(setting('phone')) ?></strong>
-                        <span>Заказать звонок</span>
+                        <a class="phone-link" href="<?= e(url('/callback')) ?>">Заказать звонок</a>
                 </div>
                 <?php endif; ?>
                 <?php $cartN = cart_count(); ?>
                 <a class="cart-link" href="<?= e(url('/cart')) ?>">Корзина<?php if ($cartN): ?> <span class="cart-n"><?= $cartN ?></span><?php endif; ?></a>
         </div>
-        <nav class="main-nav" aria-label="Главное меню"><div class="wrap nav-in">
-                <?php foreach (menu_items() as $m): ?>
-                <a href="<?= e(url($m['url'])) ?>"><?= e($m['title']) ?></a>
-                <?php endforeach; ?>
-                <a href="<?= e(url('/news')) ?>">Новости</a>
-                <a href="<?= e(url('/contacts')) ?>">Контакты</a>
-        </div></nav>
 </header>
 <main class="wrap main-content">
 <?php foreach ($flashes as $f): ?>
@@ -76,8 +71,7 @@
                         © <?= date('Y') ?> <?= e(setting('site_name')) ?><br>
                         <span class="muted">Работает на</span>
                         <a class="cms-brand" href="https://github.com/vikhtorowitch/opencat" target="_blank" rel="noopener" title="OpenCat — лёгкая CMS">
-                                <img src="<?= e(url('/assets/logo.png')) ?>" alt="" width="16" height="16">
-                                <span>OpenCat</span>
+                                <img src="<?= e(url('/assets/logo.png')) ?>" alt="" width="16" height="16">                                <span>OpenCat</span>
                         </a>
                 </div>
         </div>

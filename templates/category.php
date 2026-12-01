@@ -46,15 +46,17 @@
 		<div class="grid products-grid">
 			<?php foreach ($products as $p): ?>
 			<a class="card product-card" href="<?= e(url(product_url($p))) ?>">
-				<div class="card-img"><?= img_tag(json_first($p['images']), true, $p['title']) ?></div>
+				<div class="card-img">
+					<?= img_tag(json_first($p['images']), true, $p['title']) ?>
+					<?php if (!empty($p['is_hit'])): ?><span class="badge badge-hit">Хит</span><?php endif; ?>
+					<?php if (!empty($p['is_new'])): ?><span class="badge badge-new">Новинка</span><?php endif; ?>
+				</div>
 				<div class="card-body">
 					<div class="card-title"><?= e($p['title']) ?></div>
-					<?php if (!empty($p['short_description'])): ?><div class="card-desc"><?= e(excerpt($p['short_description'], 70)) ?></div><?php endif; ?>
+					<?php if (!empty($p['sku'])): ?><div class="card-sku">Арт. <?= e($p['sku']) ?></div><?php endif; ?>
+					<?php if (!empty($p['short_description'])): ?><div class="card-desc"><?= e(excerpt($p['short_description'], 60)) ?></div><?php endif; ?>
 					<div class="price"><?= money($p['price']) ?></div>
-					<div class="card-more">
-						<span class="btn btn-sm">Подробнее &rarr;</span>
-						<span class="btn btn-sm" aria-hidden="true">&#128722;</span>
-					</div>
+					<span class="btn btn-sm btn-ghost">Подробнее &rarr;</span>
 				</div>
 			</a>
 			<?php endforeach; ?>

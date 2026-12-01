@@ -149,7 +149,7 @@ admin_layout_start('Настройки сайта', 'settings');
 				<?php if (favicon_is_custom()): ?>
 				<label class="check"><input type="checkbox" name="del_favicon" value="1"> вернуть иконку по умолчанию</label>
 				<?php endif; ?>
-				<p class="muted">По умолчанию используется логотип OpenCat (<code>assets/favicon.ico</code>); адрес <code>/favicon.ico</code> отдаётся автоматически.</p>
+				<p class="muted">По умолчанию используется логотип сайта (<code>assets/favicon-site.ico</code>); адрес <code>/favicon.ico</code> отдаётся автоматически.</p>
 			</div>
 		</div>
 	</div>
