@@ -91,7 +91,10 @@ function admin_layout_start(string $title, string $active = ''): void {
 </head>
 <body class="admin-body">
 <aside class="admin-side">
-        <div class="admin-logo"><?= e(setting('site_name')) ?><span class="muted">панель</span></div>
+        <div class="admin-logo">
+                <img src="<?= e(root_base()) ?>/assets/logo.png" alt="" width="28" height="28" class="admin-logo-img">
+                <span class="admin-logo-text"><?= e(setting('site_name')) ?><span class="muted">панель</span></span>
+        </div>
         <nav>
                 <?php foreach ($nav as [$file, $label, $key, $badge]): ?>
                 <a href="<?= e($file) ?>" class="<?= $active === $key ? 'active' : '' ?>"><?= e($label) ?><?php if ($badge): ?> <span class="badge"><?= (int)$badge ?></span><?php endif; ?></a>

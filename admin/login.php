@@ -44,6 +44,7 @@ if (is_post()) {
 </head>
 <body class="login-body">
 <form method="post" class="login-box">
+	<img src="<?= e(root_base()) ?>/assets/logo.png" alt="OpenCat" width="56" height="56" class="login-logo">
 	<h1><?= e(setting('site_name')) ?></h1>
 	<p class="muted">Панель управления OpenCat</p>
 	<?php if ($err): ?><div class="flash flash-err"><?= e($err) ?></div><?php endif; ?>

@@ -17,7 +17,9 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ari
 
 /* ---------- Боковая панель ---------- */
 .admin-side { width: 220px; background: var(--a-side); color: #cbd5e1; display: flex; flex-direction: column; flex-shrink: 0; }
-.admin-logo { padding: 18px 16px; font-weight: 700; color: #fff; font-size: 15px; border-bottom: 1px solid #1e293b; }
+.admin-logo { padding: 14px 16px; font-weight: 700; color: #fff; font-size: 15px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; gap: 10px; }
+.admin-logo-img { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; }
+.admin-logo-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .admin-logo .muted { display: block; font-size: 11px; font-weight: 400; color: #64748b; }
 .admin-side nav { flex: 1; padding: 10px 0; overflow-y: auto; }
 .admin-side nav a { display: block; padding: 9px 18px; color: #cbd5e1; text-decoration: none; font-size: 14px; }
@@ -135,6 +137,7 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 /* ---------- Страница входа ---------- */
 .login-body { background: var(--a-side); display: flex; align-items: center; justify-content: center; min-height: 100vh; }
 .login-box { background: #fff; border-radius: 12px; padding: 30px 34px; width: 320px; }
+.login-logo { display: block; margin: 0 auto 12px; border-radius: 12px; }
 .login-box h1 { font-size: 20px; margin: 0; }
 .login-box .muted { margin-top: 4px; }
 .login-box .flash { margin: 12px 0; }
