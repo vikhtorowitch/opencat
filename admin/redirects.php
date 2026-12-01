@@ -2,7 +2,7 @@
 // OpenCat — 301-редиректы
 require __DIR__ . '/_inc.php';
 
-$a = $_GET['a'] ?? 'list';
+$a = (string)($_POST['a'] ?? $_GET['a'] ?? 'list');
 
 if (is_post()) {
 	check_csrf();

@@ -27,8 +27,8 @@ admin_layout_start('Дашборд', 'index');
 <div class="stat-grid">
 	<a class="stat" href="orders.php"><strong><?= $stats['orders_new'] ?></strong><span>новых заказов</span></a>
 	<a class="stat" href="messages.php"><strong><?= $stats['msg_new'] ?></strong><span>новых сообщений</span></a>
-	<a class="stat" href="products.php"><strong><?= $stats['products'] ?></strong><span>товаров</span></a>
-	<a class="stat" href="categories.php"><strong><?= $stats['cats'] ?></strong><span>разделов</span></a>
+	<a class="stat" href="catalog.php"><strong><?= $stats['products'] ?></strong><span>товаров</span></a>
+	<a class="stat" href="catalog.php"><strong><?= $stats['cats'] ?></strong><span>разделов</span></a>
 	<a class="stat" href="pages.php"><strong><?= $stats['pages'] ?></strong><span>страниц</span></a>
 	<a class="stat" href="news.php"><strong><?= $stats['news'] ?></strong><span>новостей</span></a>
 </div>
@@ -56,8 +56,8 @@ admin_layout_start('Дашборд', 'index');
 	<div class="panel">
 		<h2>Быстрые действия</h2>
 		<div class="quick-actions">
-			<a class="btn btn-pri" href="products.php?a=edit">+ Добавить товар</a>
-			<a class="btn" href="categories.php?a=edit">+ Добавить раздел</a>
+			<a class="btn btn-pri" href="catalog.php?a=prod_edit">+ Добавить товар</a>
+			<a class="btn" href="catalog.php?a=cat_edit&parent=0">+ Добавить раздел</a>
 			<a class="btn" href="pages.php?a=edit">+ Добавить страницу</a>
 			<a class="btn" href="news.php?a=edit">+ Добавить новость</a>
 		</div>

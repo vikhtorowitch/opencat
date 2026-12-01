@@ -2,7 +2,7 @@
 // OpenCat — настройки сайта
 require __DIR__ . '/_inc.php';
 
-$a = $_GET['a'] ?? 'form';
+$a = (string)($_POST['a'] ?? $_GET['a'] ?? 'form');
 
 if (is_post()) {
 	check_csrf();

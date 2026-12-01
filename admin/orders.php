@@ -2,7 +2,7 @@
 // OpenCat — заказы
 require __DIR__ . '/_inc.php';
 
-$a = $_GET['a'] ?? 'list';
+$a = (string)($_POST['a'] ?? $_GET['a'] ?? 'list');
 $id = (int)($_GET['id'] ?? 0);
 
 $statusLabels = ['new' => 'Новый', 'process' => 'В обработке', 'done' => 'Выполнен', 'cancel' => 'Отменён'];

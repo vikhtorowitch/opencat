@@ -131,6 +131,17 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .login-box label input { max-width: 100%; }
 .login-box button { margin-top: 10px; }
 
+/* ---------- Каталог: дерево разделов ---------- */
+.cat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-head h2 a { color: var(--a-text); text-decoration: none; }
+.cat-head h2 a:hover { color: var(--a-pri); }
+.cat-tree td { padding-top: 7px; padding-bottom: 7px; }
+.cat-row-active > td { background: #eff6ff; }
+.cat-branch { color: #cbd5e1; margin-right: 5px; }
+.cat-deep { color: #94a3b8; font-size: 12px; }
+.nowrap { white-space: nowrap; }
+.cat-tree .btn + .btn { margin-left: 4px; }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 860px) {
 	.admin-body { flex-direction: column; }

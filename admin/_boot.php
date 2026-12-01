@@ -64,8 +64,7 @@ function admin_layout_start(string $title, string $active = ''): void {
         } catch (Throwable $e) {}
         $nav = [
                 ['index.php', 'Дашборд', 'index', 0],
-                ['categories.php', 'Разделы', 'categories', 0],
-                ['products.php', 'Товары', 'products', 0],
+                ['catalog.php', 'Каталог товаров', 'catalog', 0],
                 ['pages.php', 'Страницы', 'pages', 0],
                 ['news.php', 'Новости', 'news', 0],
                 ['orders.php', 'Заказы', 'orders', $newOrders],

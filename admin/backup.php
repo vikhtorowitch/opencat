@@ -2,7 +2,7 @@
 // OpenCat — резервные копии
 require __DIR__ . '/_inc.php';
 
-$a = $_GET['a'] ?? 'list';
+$a = (string)($_POST['a'] ?? $_GET['a'] ?? 'list');
 
 /** Все таблицы БД (при заданном префиксе — только таблицы OpenCat) */
 function dump_tables(): array {
