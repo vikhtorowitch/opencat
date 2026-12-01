@@ -21,6 +21,7 @@ function route_dispatch(string $p): void {
                 case 'cart': route_cart(array_slice($segs, 1)); return;
                 case 'sitemap.xml': render_sitemap(); return;
                 case 'robots.txt': render_robots(); return;
+                case 'favicon.ico': render_favicon(); return;
         }
 
         // ЧПУ-страница без префикса: /o-kompanii

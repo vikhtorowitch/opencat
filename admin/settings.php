@@ -25,6 +25,26 @@ if (is_post()) {
 		if ((int)$_POST['per_page'] < 1) setting_save('per_page', '12');
 		if ((int)setting('cache_ttl') < 60) setting_save('cache_ttl', '3600');
 
+		// favicon: загрузка/удаление
+		if (!empty($_POST['del_favicon'])) favicon_remove();
+		if (!empty($_FILES['favicon']['tmp_name']) && is_uploaded_file($_FILES['favicon']['tmp_name'])) {
+			$old = favicon_setting();
+			$new = favicon_save($_FILES['favicon']);
+			if ($new === null) {
+				flash('Не удалось обработать иконку: нужен PNG, JPEG, WebP, GIF, SVG или ICO до 2 МБ', 'err');
+			} else {
+				if ($old !== '' && $old !== $new) {
+					$ob = pathinfo($old, PATHINFO_FILENAME);
+					foreach ([$old, $ob . '-180.png'] as $n) {
+						$p = ROOT . '/uploads/' . $n;
+						if (is_file($p)) @unlink($p);
+					}
+				}
+				setting_save('favicon', $new);
+				flash('Иконка сайта обновлена');
+			}
+		}
+
 		// смена пароля
 		$np = $_POST['new_pass'] ?? '';
 		$np2 = $_POST['new_pass2'] ?? '';
@@ -45,7 +65,7 @@ if (is_post()) {
 
 admin_layout_start('Настройки сайта', 'settings');
 ?>
-<form method="post" action="settings.php?a=save">
+<form method="post" action="settings.php?a=save" enctype="multipart/form-data">
 	<input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 
 	<div class="dash-cols">
@@ -101,6 +121,26 @@ admin_layout_start('Настройки сайта', 'settings');
 		<div class="panel">
 			<h2>Вставки в код</h2>
 			<label>Код перед &lt;/head&gt; (Метрика, Analytics и т.п.) <textarea name="head_code" rows="4"><?= e(setting('head_code')) ?></textarea> <span class="muted">вставляется как есть — осторожно, ошибки здесь видны на всех страницах</span></label>
+		</div>
+	</div>
+
+	<div class="panel">
+		<h2>Иконка сайта (favicon)</h2>
+		<div class="favicon-box">
+			<div class="favicon-preview">
+				<img src="<?= e(favicon_url()) ?>" alt="favicon" width="48" height="48">
+				<div class="muted" style="font-size:12px;margin-top:6px"><?= favicon_is_custom() ? 'своя иконка' : 'по умолчанию' ?></div>
+			</div>
+			<div class="favicon-fields">
+				<label>Заменить иконку
+					<input type="file" name="favicon" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.ico,image/*">
+					<span class="muted">PNG, JPEG, WebP, GIF, SVG или ICO до 2 МБ. Растровые обрезаются в квадрат (64×64 и 180×180 для iOS).</span>
+				</label>
+				<?php if (favicon_is_custom()): ?>
+				<label class="check"><input type="checkbox" name="del_favicon" value="1"> вернуть иконку по умолчанию</label>
+				<?php endif; ?>
+				<p class="muted">Файл <code>/favicon.ico</code> тоже отдаётся автоматически — отдельно загружать его не нужно.</p>
+			</div>
 		</div>
 	</div>
 

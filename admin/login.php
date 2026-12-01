@@ -39,6 +39,7 @@ if (is_post()) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Вход — <?= e(setting('site_name')) ?></title>
+<link rel="icon" href="<?= e(favicon_url()) ?>" type="<?= e(favicon_mime(favicon_path())) ?>">
 <link rel="stylesheet" href="admin.css?v=<?= (int)(@filemtime(__DIR__ . '/admin.css') ?: 1) ?>">
 </head>
 <body class="login-body">

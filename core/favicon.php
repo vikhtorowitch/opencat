@@ -1,0 +1,130 @@
+<?php
+// OpenCat — favicon: иконка сайта (по умолчанию — assets/favicon.svg, можно заменить в настройках)
+
+/** Имя файла своей иконки из настроек */
+function favicon_setting(): string {
+	return trim(setting('favicon'));
+}
+
+/** Путь к файлу иконки: своя из uploads или дефолтная из assets */
+function favicon_path(): string {
+	$f = favicon_setting();
+	if ($f !== '' && strpos($f, '/') === false && strpos($f, '\\') === false && is_file(ROOT . '/uploads/' . $f)) {
+		return ROOT . '/uploads/' . $f;
+	}
+	return ROOT . '/assets/favicon.svg';
+}
+
+function favicon_is_custom(): bool {
+	$f = favicon_setting();
+	return $f !== '' && is_file(ROOT . '/uploads/' . $f);
+}
+
+/** MIME по расширению */
+function favicon_mime(string $path): string {
+	$ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+	$map = ['svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'ico' => 'image/x-icon', 'gif' => 'image/gif'];
+	return $map[$ext] ?? 'image/png';
+}
+
+/** Публичный URL иконки с версией для сброса кэша браузера */
+function favicon_url(): string {
+	$p = favicon_path();
+	$v = (int)(@filemtime($p) ?: 1);
+	if (favicon_is_custom()) return url('/uploads/' . favicon_setting()) . '?v=' . $v;
+	return url('/assets/favicon.svg') . '?v=' . $v;
+}
+
+/** PNG 180×180 для apple-touch-icon (только для своей растровой иконки) */
+function favicon_apple_url(): string {
+	if (!favicon_is_custom()) return '';
+	$f = favicon_setting();
+	$base = pathinfo($f, PATHINFO_FILENAME);
+	$apple = $base . '-180.png';
+	if (!is_file(ROOT . '/uploads/' . $apple)) return '';
+	return url('/uploads/' . $apple) . '?v=' . (int)(@filemtime(ROOT . '/uploads/' . $apple) ?: 1);
+}
+
+/** Удалить свою иконку (вернуться к дефолтной) */
+function favicon_remove(): void {
+	$f = favicon_setting();
+	if ($f !== '' && strpos($f, '/') === false && strpos($f, '\\') === false) {
+		$base = pathinfo($f, PATHINFO_FILENAME);
+		foreach ([$f, $base . '-180.png'] as $n) {
+			$p = ROOT . '/uploads/' . $n;
+			if (is_file($p)) @unlink($p);
+		}
+	}
+	setting_save('favicon', '');
+}
+
+/**
+ * Сохранить загруженную иконку. Возвращает имя файла в uploads или null.
+ * SVG и ICO сохраняются как есть, растровые — обрезаются в квадрат и уменьшаются до 64×64 (+180).
+ */
+function favicon_save(array $file): ?string {
+	$tmp = (string)($file['tmp_name'] ?? '');
+	if ($tmp === '' || !is_uploaded_file($tmp)) return null;
+	if (@filesize($tmp) > 2 * 1024 * 1024) return null;
+
+	$head = (string)@file_get_contents($tmp, false, null, 0, 1024);
+	$isSvg = stripos($head, '<svg') !== false;
+	$name = 'favicon-' . bin2hex(random_bytes(4));
+
+	// SVG — просто копируем (масштабируется без потерь)
+	if ($isSvg) {
+		$dst = ROOT . '/uploads/' . $name . '.svg';
+		if (@copy($tmp, $dst)) return $name . '.svg';
+		return null;
+	}
+
+	// ICO — сохраняем как есть
+	if (substr($head, 0, 4) === "\x00\x00\x01\x00") {
+		$dst = ROOT . '/uploads/' . $name . '.ico';
+		if (@copy($tmp, $dst)) return $name . '.ico';
+		return null;
+	}
+
+	// растр: квадрат 64 и 180
+	$info = @getimagesize($tmp);
+	if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)) return null;
+	$im = @imagecreatefromstring((string)@file_get_contents($tmp));
+	if (!$im) return null;
+
+	$w = imagesx($im);
+	$h = imagesy($im);
+	$side = min($w, $h);
+	$srcX = (int)(($w - $side) / 2);
+	$srcY = (int)(($h - $side) / 2);
+
+	$ok = true;
+	foreach ([64 => '', 180 => '-180'] as $size => $suffix) {
+		$dst = imagecreatetruecolor($size, $size);
+		imagealphablending($dst, false);
+		imagesavealpha($dst, true);
+		imagefilledrectangle($dst, 0, 0, $size, $size, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+		imagecopyresampled($dst, $im, 0, 0, $srcX, $srcY, $size, $size, $side, $side);
+		if (!@imagepng($dst, ROOT . '/uploads/' . $name . $suffix . '.png', 6)) $ok = false;
+		imagedestroy($dst);
+	}
+	imagedestroy($im);
+	if (!$ok) {
+		@unlink(ROOT . '/uploads/' . $name . '.png');
+		@unlink(ROOT . '/uploads/' . $name . '-180.png');
+		return null;
+	}
+	return $name . '.png';
+}
+
+/** Отдать /favicon.ico (браузеры запрашивают его автоматически) */
+function render_favicon(): void {
+	global $nocache;
+	$nocache = true;
+	$p = favicon_path();
+	if (!is_file($p)) { http_response_code(404); exit; }
+	header('Content-Type: ' . favicon_mime($p));
+	header('Cache-Control: public, max-age=86400');
+	header('Content-Length: ' . filesize($p));
+	readfile($p);
+	exit;
+}

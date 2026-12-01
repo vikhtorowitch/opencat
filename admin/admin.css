@@ -170,6 +170,12 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .variant-new-row input[type=text] { flex: 1 1 260px; }
 .variant-new-row input[type=file] { flex: 0 1 240px; }
 
+/* ---------- Favicon ---------- */
+.favicon-box { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.favicon-preview img { display: block; border: 1px solid var(--a-border); border-radius: 8px; background: var(--a-bg); padding: 4px; }
+.favicon-fields { flex: 1 1 320px; }
+.favicon-fields input[type=file] { max-width: 100%; }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 860px) {
 	.admin-body { flex-direction: column; }

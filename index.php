@@ -21,6 +21,7 @@ require ROOT . '/core/images.php';
 require ROOT . '/core/cart.php';
 require ROOT . '/core/variants.php';
 require ROOT . '/core/params.php';
+require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
 require ROOT . '/core/render.php';
 
