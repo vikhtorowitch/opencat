@@ -114,7 +114,7 @@ admin_layout_start('Настройки сайта', 'settings');
 			<h2>Фильтр в каталоге</h2>
 			<label class="check"><input type="checkbox" name="filter_enabled" value="1" <?= setting('filter_enabled', '1') === '1' ? 'checked' : '' ?>> Показывать фильтр по параметрам в разделах каталога</label>
 			<p class="muted" style="margin:6px 0 0">Сами параметры задаются для каждого раздела: «Каталог товаров» → «Параметры».
-			Вид фильтра можно изменить в шаблоне <code>templates/filter.php</code>.</p>
+			Вид фильтра можно изменить в шаблоне <code>filter.php</code> текущего набора: «Наборы шаблонов».</p>
 		</div>
 	</div>
 

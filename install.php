@@ -239,6 +239,7 @@ if (is_post() && !$installed) {
                                 'currency' => '₽', 'currency_code' => 'RUB', 'per_page' => '12',
                                 'cache_enabled' => '1', 'cache_ttl' => '3600',
                                 'filter_enabled' => '1', 'db_version' => '4',
+                                'theme' => 'boxes_black',
                                 'head_code' => '', 'robots_extra' => '',
                         ];
                         $st = $pdo->prepare($values['driver'] === 'sqlite'

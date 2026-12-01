@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="<?= e(favicon_url()) ?>" type="<?= e(favicon_mime(favicon_path())) ?>">
 <?php $appleIcon = favicon_apple_url(); if ($appleIcon !== ''): ?><link rel="apple-touch-icon" href="<?= e($appleIcon) ?>"><?php endif; ?>
-<link rel="stylesheet" href="<?= e(url('/assets/style.css')) ?>?v=<?= (int)(@filemtime(ROOT . '/assets/style.css') ?: 1) ?>">
+<link rel="stylesheet" href="<?= e(theme_css_url()) ?>">
 <?php foreach ($CTX['jsonld'] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <?php endforeach; ?>
 <?= setting('head_code') ?>

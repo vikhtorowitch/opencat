@@ -16,6 +16,7 @@ if (!empty(config()['debug'])) ini_set('display_errors', '1');
 
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
+require ROOT . '/core/theme.php';
 require ROOT . '/core/images.php';
 require ROOT . '/core/variants.php';
 require ROOT . '/core/params.php';
@@ -74,7 +75,7 @@ function admin_layout_start(string $title, string $active = ''): void {
                 ['orders.php', 'Заказы', 'orders', $newOrders],
                 ['messages.php', 'Сообщения', 'messages', $newMsgs],
                 ['settings.php', 'Настройки', 'settings', 0],
-                ['templates.php', 'Шаблоны', 'templates', 0],
+                ['templates.php', 'Наборы шаблонов', 'templates', 0],
                 ['redirects.php', 'Редиректы', 'redirects', 0],
                 ['backup.php', 'Бэкап', 'backup', 0],
         ];

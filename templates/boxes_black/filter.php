@@ -1,7 +1,7 @@
 <?php
 /* filter.php — фильтр параметров раздела (стиль как в референсе).
    Переменные: $groups, $values, $action, $reset.
-   Шаблон можно свободно править в админке: «Шаблоны» → templates/filter.php */
+   Шаблон можно свободно править в админке: «Наборы шаблонов» → filter.php */
 ?>
 <form class="param-filter" method="get" action="<?= e($action) ?>">
 	<div class="pf-title">Фильтр</div>

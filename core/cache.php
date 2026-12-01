@@ -15,13 +15,13 @@ function cache_fingerprint(): string {
 	static $fp = null;
 	if ($fp !== null) return $fp;
 	$max = 0;
-	foreach (['/templates/*.php', '/assets/*.css', '/assets/*.ico', '/assets/*.png', '/assets/*.svg'] as $g) {
+	foreach (['/templates/*.php', '/templates/*/*.php', '/templates/*/*.css', '/templates/*/manifest.json', '/assets/*.css', '/assets/*.ico', '/assets/*.png', '/assets/*.svg'] as $g) {
 		foreach (glob(ROOT . $g) ?: [] as $f) {
 			$m = @filemtime($f);
 			if ($m !== false && $m > $max) $max = $m;
 		}
 	}
-	$fp = (string)$max;
+	$fp = (string)$max . '|' . (function_exists('theme_name') ? theme_name() : '');
 	return $fp;
 }
 

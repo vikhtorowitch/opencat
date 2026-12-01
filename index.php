@@ -17,6 +17,7 @@ if (!empty(config()['debug'])) ini_set('display_errors', '1');
 
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
+require ROOT . '/core/theme.php';
 require ROOT . '/core/images.php';
 require ROOT . '/core/cart.php';
 require ROOT . '/core/variants.php';

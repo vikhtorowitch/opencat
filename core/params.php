@@ -234,10 +234,10 @@ function params_filter_conditions(array $groups, array $in): array {
 	return [$conds, $bind];
 }
 
-/** HTML фильтра из редактируемого шаблона templates/filter.php */
+/** HTML фильтра из редактируемого шаблона набора: filter.php */
 function params_filter_html(array $groups, array $values, string $action, string $reset): string {
 	if (!$groups) return '';
 	ob_start();
-	include ROOT . '/templates/filter.php';
+	include theme_path('filter.php');
 	return (string)ob_get_clean();
 }

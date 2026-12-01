@@ -24,6 +24,7 @@ function route_dispatch(string $p): void {
                 case 'sitemap.xml': render_sitemap(); return;
                 case 'robots.txt': render_robots(); return;
                 case 'favicon.ico': render_favicon(); return;
+                case 'theme.css': render_theme_css(); return;
         }
 
         // ЧПУ-страница без префикса: /o-kompanii
@@ -66,10 +67,32 @@ function view(string $tpl, array $vars = []): void {
         global $CTX, $nocache;
         extract($vars, EXTR_SKIP);
         ob_start();
-        include ROOT . '/templates/' . $tpl . '.php';
+        include theme_path($tpl . '.php');
         $inner = ob_get_clean();
         $flashes = get_flashes();
-        include ROOT . '/templates/layout.php';
+        include theme_path('layout.php');
+}
+
+/** Отдача CSS активного набора: /theme.css */
+function render_theme_css(): void {
+        global $nocache;
+        $nocache = true;
+        $f = theme_path('style.css');
+        if (!is_file($f)) {
+                http_response_code(404);
+                header('Content-Type: text/plain; charset=utf-8');
+                echo '/* style.css не найден */';
+                return;
+        }
+        $etag = '"' . md5(theme_name() . ':' . @filemtime($f) . ':' . @filesize($f)) . '"';
+        if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+                http_response_code(304);
+                return;
+        }
+        header('Content-Type: text/css; charset=utf-8');
+        header('Cache-Control: public, max-age=86400');
+        header('ETag: ' . $etag);
+        readfile($f);
 }
 
 function render_home(): void {
