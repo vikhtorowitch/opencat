@@ -31,19 +31,33 @@ function params_schema(): array {
 }
 
 /**
- * Создаёт таблицы параметров на уже установленном сайте (один раз).
+ * Создаёт новые таблицы/колонки на уже установленном сайте (один раз).
  * Версия схемы хранится в настройке db_version.
  */
 function ensure_schema(): void {
 	static $done = false;
 	if ($done) return;
 	$done = true;
-	if ((int)setting('db_version', '1') >= 2) return;
+	$v = (int)setting('db_version', '1');
+	if ($v >= 3) return;
 	try {
 		foreach (params_schema() as $sql) db()->exec(sql_prefix($sql));
-		setting_save('db_version', '2');
+		foreach (variants_schema() as $sql) db()->exec(sql_prefix($sql));
+		// колонки варианта в позициях заказа
+		ensure_column('order_items', 'variant_id', db_driver() === 'mysql' ? 'INT UNSIGNED DEFAULT 0' : 'INTEGER DEFAULT 0');
+		ensure_column('order_items', 'variant_name', db_driver() === 'mysql' ? 'VARCHAR(190)' : 'TEXT');
+		setting_save('db_version', '3');
 	} catch (Throwable $e) {
 		// база недоступна/только для чтения — не мешаем сайту работать
+	}
+}
+
+/** Добавить колонку, если её ещё нет (ошибку «уже существует» игнорируем) */
+function ensure_column(string $table, string $column, string $definition): void {
+	try {
+		db()->exec(sql_prefix("ALTER TABLE {$table} ADD COLUMN {$column} {$definition}"));
+	} catch (Throwable $e) {
+		// колонка уже есть — это нормально
 	}
 }
 

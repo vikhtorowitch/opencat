@@ -168,8 +168,23 @@ label textarea { max-width: 640px; }
 .param-filter select { max-width: 220px; }
 .pf-actions { display: flex; gap: 8px; margin-top: 4px; }
 
-.product-params { margin: 26px 0; }
-.param-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+/* ---------- Варианты товара ---------- */
+.product-main-img .pimg { display: none; }
+.product-main-img .pimg.pimg-active { display: block; }
+.product-thumbs .pth { cursor: pointer; }
+.product-thumbs .pth:hover { border-color: var(--c-pri); }
+.product-thumbs .pth.pth-active { outline: 2px solid var(--c-pri); outline-offset: -2px; }
+.product-variants { margin: 14px 0 18px; }
+.pv-label { font-size: 14px; color: var(--c-muted); margin-bottom: 6px; }
+.pv-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-item { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 8px; cursor: pointer; font-size: 14px; background: #fff; }
+.pv-item:hover { border-color: var(--c-pri); }
+.pv-item.pv-active { border-color: var(--c-pri); box-shadow: 0 0 0 1px var(--c-pri) inset; }
+.pv-item input { margin: 0; }
+.pv-img img { width: 34px; height: 26px; object-fit: cover; border-radius: 4px; display: block; }
+.cart-variant { font-size: 13px; }
+
+.product-params { margin: 26px 0; }.param-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .param-table th { text-align: left; width: 38%; color: var(--c-muted); font-weight: 500; padding: 7px 14px 7px 0; vertical-align: top; }
 .param-table td { padding: 7px 0; }
 .param-table tr { border-bottom: 1px solid var(--c-border); }

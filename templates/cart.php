@@ -21,11 +21,14 @@
                 <tbody>
                         <?php foreach ($items as $i): ?>
                         <tr>
-                                <td><a href="<?= e(url(product_url($i))) ?>"><?= e($i['title']) ?></a></td>
+                                <td>
+                                        <a href="<?= e(url(product_url($i))) ?>"><?= e($i['title']) ?></a>
+                                        <?php if (!empty($i['variant_name'])): ?><div class="cart-variant muted">Вариант: <?= e($i['variant_name']) ?></div><?php endif; ?>
+                                </td>
                                 <td><?= money($i['price']) ?></td>
-                                <td><input type="number" name="qty[<?= (int)$i['id'] ?>]" value="<?= (int)$i['qty'] ?>" min="0" class="inp-qty"></td>
+                                <td><input type="number" name="qty[<?= e($i['key']) ?>]" value="<?= (int)$i['qty'] ?>" min="0" class="inp-qty"></td>
                                 <td><?= money($i['sum']) ?></td>
-                                <td><button type="submit" class="btn-del" formaction="<?= e(url('/cart/remove')) ?>" name="id" value="<?= (int)$i['id'] ?>">Удалить</button></td>
+                                <td><button type="submit" class="btn-del" formaction="<?= e(url('/cart/remove')) ?>" name="key" value="<?= e($i['key']) ?>">Удалить</button></td>
                         </tr>
                         <?php endforeach; ?>
                 </tbody>

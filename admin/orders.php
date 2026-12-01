@@ -67,7 +67,7 @@ if ($a === 'view' && $id):
 		<tbody>
 		<?php $sum = 0; foreach ($items as $i): $sum += $i['price'] * $i['qty']; ?>
 		<tr>
-			<td><?= e($i['title']) ?></td>
+			<td><?= e($i['title']) ?><?php if (!empty($i['variant_name'])): ?><div class="muted">Вариант: <?= e($i['variant_name']) ?></div><?php endif; ?></td>
 			<td><?= money($i['price']) ?></td>
 			<td><?= (int)$i['qty'] ?></td>
 			<td><?= money($i['price'] * $i['qty']) ?></td>

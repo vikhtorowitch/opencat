@@ -60,11 +60,12 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}pages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, in_menu TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}news (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), published_at DATETIME, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, order_id INT UNSIGNED DEFAULT 0, product_id INT UNSIGNED DEFAULT 0, title VARCHAR(255), price DECIMAL(12,2) DEFAULT 0, qty INT DEFAULT 1, KEY order_id (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, order_id INT UNSIGNED DEFAULT 0, product_id INT UNSIGNED DEFAULT 0, title VARCHAR(255), price DECIMAL(12,2) DEFAULT 0, qty INT DEFAULT 1, variant_id INT UNSIGNED DEFAULT 0, variant_name VARCHAR(190), KEY order_id (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}messages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), contact VARCHAR(255), message TEXT, is_read TINYINT DEFAULT 0, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}redirects (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255), code INT DEFAULT 301, KEY from_url (from_url)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED NOT NULL DEFAULT 0, name VARCHAR(190) NOT NULL, code VARCHAR(190) NOT NULL, type VARCHAR(16) NOT NULL DEFAULT 'string', unit VARCHAR(32), options TEXT, sort INT DEFAULT 0, in_filter TINYINT DEFAULT 1, in_card TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id), KEY code (code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}product_params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, param_id INT UNSIGNED NOT NULL, value TEXT, UNIQUE KEY product_param (product_id, param_id), KEY param_id (param_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, name VARCHAR(190) NOT NULL, image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY product_id (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ];
         return [
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
@@ -74,13 +75,15 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, is_active INTEGER DEFAULT 1, in_menu INTEGER DEFAULT 0, sort INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}news (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, content TEXT, seo_title TEXT, seo_description TEXT, published_at TEXT, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_name TEXT, phone TEXT, email TEXT, comment TEXT, total NUMERIC DEFAULT 0, status TEXT DEFAULT 'new', created_at TEXT)",
-                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, title TEXT, price NUMERIC DEFAULT 0, qty INTEGER DEFAULT 1)",
+                "CREATE TABLE IF NOT EXISTS {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, title TEXT, price NUMERIC DEFAULT 0, qty INTEGER DEFAULT 1, variant_id INTEGER DEFAULT 0, variant_name TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contact TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}redirects (id INTEGER PRIMARY KEY AUTOINCREMENT, from_url TEXT, to_url TEXT, code INTEGER DEFAULT 301)",
                 "CREATE TABLE IF NOT EXISTS {$p}params (id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, code TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'string', unit TEXT, options TEXT, sort INTEGER DEFAULT 0, in_filter INTEGER DEFAULT 1, in_card INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
                 "CREATE TABLE IF NOT EXISTS {$p}product_params (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, param_id INTEGER NOT NULL, value TEXT)",
                 "CREATE UNIQUE INDEX IF NOT EXISTS {$p}product_params_uniq ON {$p}product_params (product_id, param_id)",
                 "CREATE INDEX IF NOT EXISTS {$p}product_params_param ON {$p}product_params (param_id)",
+                "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, name TEXT NOT NULL, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
+                "CREATE INDEX IF NOT EXISTS {$p}product_variants_product ON {$p}product_variants (product_id)",
         ];
 }
 
@@ -235,7 +238,7 @@ if (is_post() && !$installed) {
                                 'phone' => '', 'email' => '', 'address' => '', 'worktime' => '', 'notify_email' => '',
                                 'currency' => '₽', 'currency_code' => 'RUB', 'per_page' => '12',
                                 'cache_enabled' => '1', 'cache_ttl' => '3600',
-                                'filter_enabled' => '1', 'db_version' => '2',
+                                'filter_enabled' => '1', 'db_version' => '3',
                                 'head_code' => '', 'robots_extra' => '',
                         ];
                         $st = $pdo->prepare($values['driver'] === 'sqlite'

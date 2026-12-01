@@ -206,7 +206,7 @@ function render_product(array $p): void {
                         'url' => canonical_url($path),
                 ],
         ];
-        $ldImages = array_values(array_filter(array_map('img_abs', $imgs)));
+        $ldImages = array_values(array_filter(array_map('img_abs', array_merge($imgs, variant_images((int)$p['id'])))));
         if ($ldImages) $ld['image'] = $ldImages;
         if (!empty($p['sku'])) $ld['sku'] = $p['sku'];
         if ($paramRows) {
@@ -229,6 +229,7 @@ function render_product(array $p): void {
         view('product', [
                 'p' => $p, 'imgs' => $imgs, 'bc' => $bc, 'related' => $related, 'path' => $path,
                 'param_rows' => $paramRows, 'params' => $pParams, 'param_values' => $pValues,
+                'variants' => variants_of((int)$p['id']),
         ]);
 }
 
@@ -329,8 +330,14 @@ function route_cart(array $segs): void {
                 if ($act === 'add') {
                         $id = (int)($_POST['id'] ?? 0);
                         $qty = max(1, (int)($_POST['qty'] ?? 1));
+                        $vid = (int)($_POST['variant_id'] ?? 0);
                         if (qv("SELECT COUNT(*) FROM products WHERE id=? AND is_active=1", [$id])) {
-                                cart_add($id, $qty);
+                                // вариант должен принадлежать этому товару и быть активным
+                                if ($vid) {
+                                        $v = variant_by_id($vid);
+                                        if (!$v || (int)$v['product_id'] !== $id || empty($v['is_active'])) $vid = 0;
+                                }
+                                cart_add($id, $qty, $vid);
                                 flash('Товар добавлен в корзину.');
                         }
                         // только внутренний путь — защита от open redirect
@@ -342,11 +349,11 @@ function route_cart(array $segs): void {
                         redirect(url($back));
                 }
                 if ($act === 'update') {
-                        foreach ((array)($_POST['qty'] ?? []) as $pid => $qty) cart_set_qty((int)$pid, (int)$qty);
+                        foreach ((array)($_POST['qty'] ?? []) as $key => $qty) cart_set_qty((string)$key, (int)$qty);
                         redirect(url('/cart'));
                 }
                 if ($act === 'remove') {
-                        cart_set_qty((int)($_POST['id'] ?? 0), 0);
+                        cart_set_qty((string)($_POST['key'] ?? ''), 0);
                         redirect(url('/cart'));
                 }
                 if ($act === 'order') { cart_checkout(); }
@@ -385,8 +392,8 @@ function cart_checkout(): void {
                         [$name, $phone, $email, $comment, $total, now()]);
                 $oid = (int)last_id();
                 foreach ($items as $i) {
-                        q("INSERT INTO order_items (order_id, product_id, title, price, qty) VALUES (?,?,?,?,?)",
-                                [$oid, (int)$i['id'], $i['title'], $i['price'], $i['qty']]);
+                        q("INSERT INTO order_items (order_id, product_id, title, price, qty, variant_id, variant_name) VALUES (?,?,?,?,?,?,?)",
+                                [$oid, (int)$i['id'], $i['title'], $i['price'], $i['qty'], (int)$i['variant_id'], (string)$i['variant_name']]);
                 }
                 $pdo->commit();
         } catch (Throwable $ex) {
@@ -397,8 +404,15 @@ function cart_checkout(): void {
 
         $to = setting('notify_email', setting('email'));
         if ($to) {
+                $lines = [];
+                foreach ($items as $i) {
+                        $lines[] = '- ' . $i['title']
+                                . ($i['variant_name'] !== '' ? ' (' . $i['variant_name'] . ')' : '')
+                                . ' × ' . (int)$i['qty'] . ' = ' . money($i['sum']);
+                }
                 @mail($to, 'Новый заказ №' . $oid . ' с сайта ' . setting('site_name'),
-                        "Заказ №$oid на сумму " . money($total) . "\nИмя: $name\nТелефон: $phone\nE-mail: $email\nКомментарий: $comment",
+                        "Заказ №$oid на сумму " . money($total) . "\n\n" . implode("\n", $lines)
+                                . "\n\nИмя: $name\nТелефон: $phone\nE-mail: $email\nКомментарий: $comment",
                         'From: no-reply@' . preg_replace('#^https?://#', '', site_url()));
         }
 

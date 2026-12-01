@@ -50,10 +50,20 @@ ta-r, .ta-r { text-align: right; }
 
 /* ---------- Формы ---------- */
 label { display: block; margin-bottom: 12px; }
-input[type=text], input[type=password], input[type=search], input[type=number], input[type=date], input[type=email], input[type=tel], input[type=url], select, textarea {
-	width: 100%; max-width: 520px; padding: 8px 12px; border: 1px solid var(--a-border); border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: var(--a-text);
+input[type=text], input[type=password], input[type=search], input[type=email], input[type=tel], input[type=url], textarea {
+	width: 100%; max-width: 100%; padding: 8px 12px; border: 1px solid var(--a-border); border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: var(--a-text);
+}
+input[type=number], input[type=date] {
+	width: 100%; max-width: 170px; padding: 8px 12px; border: 1px solid var(--a-border); border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: var(--a-text);
+}
+select {
+	width: 100%; max-width: 100%; padding: 8px 12px; border: 1px solid var(--a-border); border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: var(--a-text);
 }
 textarea { max-width: 100%; }
+/* короткие поля: цена, артикул, порядок и т. п. */
+input[name="price"], input[name="sku"], input[name="sort"],
+input[name="per_page"], input[name="cache_ttl"], input[name="currency"], input[name="currency_code"],
+input[name="ts"] { max-width: 180px; }
 label span.muted { font-size: 12px; display: block; margin-top: 2px; }
 label.check { display: flex; align-items: center; gap: 8px; }
 label.check input { width: auto; max-width: none; }
@@ -149,6 +159,16 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .cat-tree .btn + .btn { margin-left: 4px; }
 .param-box .param-group label { margin-bottom: 10px; }
 .param-box .param-group select { max-width: 320px; }
+
+/* ---------- Варианты товара ---------- */
+.variant-table { margin-bottom: 12px; }
+.variant-table td { vertical-align: middle; }
+.variant-table input[type=text] { min-width: 160px; }
+.variant-img-cell { white-space: nowrap; }
+.variant-img-cell input[type=file] { display: block; max-width: 190px; margin-top: 4px; font-size: 12px; }
+.variant-new-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.variant-new-row input[type=text] { flex: 1 1 260px; }
+.variant-new-row input[type=file] { flex: 0 1 240px; }
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 860px) {

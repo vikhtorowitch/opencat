@@ -13,6 +13,56 @@ function cat_subtree_count(int $cid, array $tree, array $counts): int {
 	return $n;
 }
 
+/** Сохранить варианты товара (название + картинка) */
+function catalog_save_variants(int $pid): void {
+	$existing = [];
+	foreach (variants_of($pid, false) as $v) $existing[(int)$v['id']] = $v;
+
+	// существующие варианты: изменение/удаление
+	foreach ((array)($_POST['variant'] ?? []) as $vid => $data) {
+		$vid = (int)$vid;
+		if (!isset($existing[$vid]) || !is_array($data)) continue;
+		$v = $existing[$vid];
+
+		if (!empty($data['del'])) {
+			if ((string)$v['image'] !== '') img_unlink($v['image']);
+			q("DELETE FROM product_variants WHERE id=?", [$vid]);
+			continue;
+		}
+
+		$name = trim((string)($data['name'] ?? ''));
+		$image = (string)$v['image'];
+
+		$tmp = $_FILES['variant_img']['tmp_name'][$vid] ?? '';
+		if ($tmp && is_uploaded_file($tmp) && img_allowed($tmp)) {
+			$new = img_process($tmp);
+			if ($new) {
+				if ($image !== '') img_unlink($image);
+				$image = $new;
+			}
+		}
+
+		if ($name === '' && $image === '') {
+			q("DELETE FROM product_variants WHERE id=?", [$vid]);
+			continue;
+		}
+		q("UPDATE product_variants SET name=?, image=?, sort=?, is_active=?, updated_at=? WHERE id=?",
+			[$name !== '' ? $name : 'Вариант', $image, (int)($data['sort'] ?? 0), empty($data['off']) ? 1 : 0, now(), $vid]);
+	}
+
+	// новые варианты (несколько пустых строк в форме)
+	foreach ((array)($_POST['new_variant_name'] ?? []) as $i => $name) {
+		$name = trim((string)$name);
+		$tmp = $_FILES['new_variant_img']['tmp_name'][$i] ?? '';
+		$hasFile = $tmp && is_uploaded_file($tmp) && img_allowed($tmp);
+		if ($name === '' && !$hasFile) continue;
+
+		$image = $hasFile ? img_process($tmp) : null;
+		q("INSERT INTO product_variants (product_id, name, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,1,?,?)",
+			[$pid, $name !== '' ? $name : 'Вариант', $image, 1000 + (int)$i, now(), now()]);
+	}
+}
+
 /** Сохранить значения параметров товара (только параметры его раздела) */
 function catalog_save_params(int $pid, int $catId): void {
 	$post = (array)($_POST['param'] ?? []);
@@ -209,6 +259,7 @@ if (is_post()) {
 			$vals[] = $pid;
 			q("UPDATE products SET category_id=?, title=?, slug=?, sku=?, price=?, short_description=?, description=?, images=?, seo_title=?, seo_description=?, is_active=?, sort=?, updated_at=? WHERE id=?", $vals);
 			catalog_save_params($pid, $catId);
+			catalog_save_variants($pid);
 
 			$pos = (int)($_POST['sort'] ?? 0);
 			products_place($pid, $catId, $pos > 0 ? $pos : PHP_INT_MAX);
@@ -223,6 +274,7 @@ if (is_post()) {
 		q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, seo_title, seo_description, is_active, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", $vals);
 		$pid = (int)last_id();
 		catalog_save_params($pid, $catId);
+		catalog_save_variants($pid);
 
 		$pos = (int)($_POST['sort'] ?? 0);
 		products_place($pid, $catId, $pos > 0 ? $pos : PHP_INT_MAX);
@@ -238,6 +290,10 @@ if (is_post()) {
 		$old = q1("SELECT images, category_id FROM products WHERE id=?", [$pid]);
 		if ($old) {
 			foreach (json_decode((string)$old['images'], true) ?: [] as $f) img_unlink($f);
+			foreach (variants_of($pid, false) as $v) {
+				if ((string)$v['image'] !== '') img_unlink($v['image']);
+			}
+			q("DELETE FROM product_variants WHERE product_id=?", [$pid]);
 			q("DELETE FROM product_params WHERE product_id=?", [$pid]);
 			q("DELETE FROM products WHERE id=?", [$pid]);
 			products_resequence((int)($old['category_id'] ?? 0));
@@ -344,6 +400,7 @@ elseif ($a === 'prod_edit'):
 	$catId = $p ? (int)$p['category_id'] : (int)($_GET['cat'] ?? 0);
 	$priceVal = '0';
 	if ($p && (string)$p['price'] !== '') $priceVal = rtrim(rtrim((string)$p['price'], '0'), '.');
+	$pvars = $id ? variants_of($id, false) : [];
 ?>
 <div class="panel">
 	<h2><?= $p ? 'Изменить товар' : 'Новый товар' ?></h2>
@@ -380,6 +437,40 @@ elseif ($a === 'prod_edit'):
 			</div>
 			<?php endif; ?>
 			<input type="file" name="imgs[]" multiple accept="image/*">
+		</fieldset>
+
+		<fieldset class="variant-box">
+			<legend>Варианты (цвет, размер и т. п.)</legend>
+			<?php if ($pvars): ?>
+			<table class="variant-table">
+				<thead><tr><th>Картинка</th><th>Название</th><th>Порядок</th><th>Скрыт</th><th>Удалить</th></tr></thead>
+				<tbody>
+				<?php foreach ($pvars as $v): $vid = (int)$v['id']; ?>
+				<tr>
+					<td class="variant-img-cell">
+						<?php if ((string)$v['image'] !== ''): ?><span class="img-thumb"><?= img_tag($v['image'], true, '') ?></span><?php endif; ?>
+						<input type="file" name="variant_img[<?= $vid ?>]" accept="image/*">
+					</td>
+					<td><input type="text" name="variant[<?= $vid ?>][name]" value="<?= e($v['name']) ?>" placeholder="например: Красный"></td>
+					<td><input type="number" name="variant[<?= $vid ?>][sort]" value="<?= (int)$v['sort'] ?>"></td>
+					<td><label class="check"><input type="checkbox" name="variant[<?= $vid ?>][off]" value="1" <?= empty($v['is_active']) ? 'checked' : '' ?>></label></td>
+					<td><label class="check"><input type="checkbox" name="variant[<?= $vid ?>][del]" value="1"> удалить</label></td>
+				</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php endif; ?>
+
+			<div class="variant-new">
+				<?php for ($i = 0; $i < 3; $i++): ?>
+				<div class="variant-new-row">
+					<input type="text" name="new_variant_name[<?= $i ?>]" placeholder="Новый вариант, например «Красный»">
+					<input type="file" name="new_variant_img[<?= $i ?>]" accept="image/*">
+				</div>
+				<?php endfor; ?>
+			</div>
+			<p class="muted">Картинки вариантов автоматически попадают в галерею товара. На сайте при выборе варианта показывается его картинка,
+			а в корзину и заказ попадает название варианта.</p>
 		</fieldset>
 
 		<?php
