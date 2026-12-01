@@ -108,6 +108,8 @@ if (is_post()) {
 		} else {
 			flash('Файл ' . $p . ' сохранён' . (substr($p, -4) === '.php' ? ' (синтаксис проверен)' : ''));
 		}
+		// если правили оформление — сразу обновляем CSS, который отдаётся сайту
+		if (substr($p, -4) === '.css') theme_css_publish(true);
 		cache_clear();
 		redirect('templates.php?a=edit&f=' . rawurlencode($p));
 	}
@@ -144,7 +146,7 @@ if ($a === 'edit'):
 		<div class="ta-l mt-10">
 			<button class="btn btn-pri" type="submit">Сохранить файл</button>
 			<a class="btn" href="templates.php">К набору «<?= e($editSetName) ?>»</a>
-			<?php if ($file === 'style.css'): ?><a class="btn" href="<?= e(root_base() . '/theme.css') ?>" target="_blank">Открыть CSS на сайте</a><?php endif; ?>
+			<?php if ($file === 'style.css'): ?><a class="btn" href="<?= e(theme_css_url()) ?>" target="_blank">Открыть CSS на сайте</a><?php endif; ?>
 		</div>
 	</form>
 </div>

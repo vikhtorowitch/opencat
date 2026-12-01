@@ -9,6 +9,10 @@ uploads/*
 backups/*
 !backups/.htaccess
 
+# CSS активного набора — генерируется автоматически из templates/<набор>/style.css
+assets/style.css
+assets/style.css.src
+
 # Архивы сборки/выгрузки
 *.zip
 *.tar.gz

@@ -111,11 +111,77 @@ function theme_path(string $file): string {
 	return is_file($fallback) ? $fallback : $p;
 }
 
-/** Публичный адрес CSS активного набора (отдаётся через /theme.css) */
+/** Публичный адрес CSS активного набора.
+ *  CSS копируется в реальный файл (assets/style.css), поэтому отдаётся на любом
+ *  сервере — без зависимости от mod_rewrite. Если assets недоступен на запись,
+ *  используется uploads/theme.css; последний откат — виртуальный /theme.css. */
 function theme_css_url(): string {
-	$f = theme_path('style.css');
-	$v = is_file($f) ? (int)@filemtime($f) : 1;
-	return url('/theme.css') . '?v=' . $v;
+	$f = theme_css_publish();
+	if ($f !== null) {
+		// версия = набор + время + размер: смена набора или правка CSS дают новый адрес
+		$v = substr(md5(theme_name() . ':' . (int)@filemtime($f) . ':' . (int)@filesize($f)), 0, 10);
+		return url(theme_css_rel($f)) . '?v=' . $v;
+	}
+	$src = theme_path('style.css');
+	return url('/theme.css') . '?v=' . (is_file($src) ? (int)@filemtime($src) : 1);
+}
+
+/** Куда можно положить CSS темы (по приоритету) */
+function theme_css_candidates(): array {
+	return [ROOT . '/assets/style.css', ROOT . '/uploads/theme.css'];
+}
+
+/** Каталог, куда CSS темы реально записан (или null) */
+function theme_css_dst(): ?string {
+	foreach (theme_css_candidates() as $dst) {
+		if (is_file($dst)) return $dst;
+	}
+	return null;
+}
+
+/** Путь к файлу без префикса ROOT — для ссылки в браузере */
+function theme_css_rel(string $file): string {
+	$root = str_replace('\\', '/', ROOT);
+	return substr(str_replace('\\', '/', $file), strlen($root));
+}
+
+/** Служебная метка рядом с опубликованным CSS: какой набор и какая версия */
+function theme_css_marker(string $dst): string {
+	return $dst . '.src';
+}
+
+/**
+ * Обновить файл CSS из активного набора, если он устарел или сменился набор.
+ * Метка рядом с файлом хранит «набор:mtime», поэтому сравнение не путает
+ * разные наборы с одинаковыми датами. Возвращает путь или null.
+ */
+function theme_css_publish(bool $force = false): ?string {
+	$src = theme_path('style.css');
+	if (!is_file($src)) return null;
+	$sm = (int)@filemtime($src);
+	$stamp = theme_name() . ':' . $sm;
+	$css = null;
+
+	foreach (theme_css_candidates() as $dst) {
+		$marker = theme_css_marker($dst);
+		if (!$force && is_file($dst) && is_file($marker)
+			&& trim((string)@file_get_contents($marker)) === $stamp) {
+			return $dst;
+		}
+		if ($css === null) {
+			$css = @file_get_contents($src);
+			if ($css === false) return null;
+		}
+		$tmp = $dst . '.' . bin2hex(random_bytes(4)) . '.tmp';
+		if (@file_put_contents($tmp, $css, LOCK_EX) === false) continue;
+		if (!@rename($tmp, $dst)) {
+			@unlink($tmp);
+			continue;
+		}
+		@file_put_contents($marker, $stamp, LOCK_EX);
+		return $dst;
+	}
+	return null;
 }
 
 /** Включить набор. Возвращает false, если набор неполный. */
@@ -123,6 +189,7 @@ function theme_activate(string $slug): bool {
 	if (!theme_valid($slug)) return false;
 	setting_save('theme', $slug);
 	theme_reset();
+	theme_css_publish(true);
 	cache_clear();
 	return true;
 }

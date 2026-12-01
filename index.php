@@ -36,6 +36,10 @@ normalize_request();
 load_settings();
 ensure_schema();
 
+// CSS активного набора лежит реальным файлом: обновляем его до отдачи страницы,
+// в том числе когда сама страница берётся из кэша.
+theme_css_publish();
+
 $GLOBALS['nocache'] = false;
 $path = current_path();
 

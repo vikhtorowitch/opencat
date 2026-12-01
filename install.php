@@ -6,6 +6,7 @@ ini_set('display_errors', '1');
 define('ROOT', __DIR__);
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
+require ROOT . '/core/theme.php';
 require ROOT . '/core/images.php';
 
 $installed = is_file(ROOT . '/config.php');
@@ -386,6 +387,8 @@ if (is_post() && !$installed) {
 
                         cache_clear();
                         @unlink(ROOT . '/cache/settings.php');
+                        // сразу кладём CSS активного набора реальным файлом
+                        if (function_exists('theme_css_publish')) theme_css_publish(true);
                 } catch (Throwable $ex) {
                         $errors[] = 'Ошибка при установке: ' . $ex->getMessage();
                         @unlink(ROOT . '/config.php');
