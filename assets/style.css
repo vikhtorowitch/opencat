@@ -486,7 +486,7 @@ h1, h2, h3, h4 { line-height: 1.14; }
 .footer-col a { display: block; margin: 4px 0; color: #b9c4b3; }
 .footer-col a:hover { color: var(--c-pri); }
 .copyright { margin-left: auto; color: var(--c-muted); }
-.cms-brand { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--c-muted); font-weight: 600; }
+.cms-brand, .footer-col a.cms-brand { display: inline-flex; align-items: center; gap: 5px; margin: 0; vertical-align: middle; color: var(--c-muted); font-weight: 600; white-space: nowrap; }
 .cms-brand:hover { color: var(--c-pri); }
 .cms-brand img { width: 16px; height: 16px; border-radius: 4px; display: block; }
 
