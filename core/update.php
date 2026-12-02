@@ -157,6 +157,15 @@ function schema_migrations(): array {
 			// и добавляем 57 позиций с реальными фото и описаниями.
 			demo_replace_catalog();
 		},
+		12 => function (): void {
+			// Токены API для внешнего управления контентом (в том числе ИИ-агентами).
+			// Хранится только SHA-256 от токена: сам ключ показывается один раз.
+			$sql = db_driver() === 'mysql'
+				? "CREATE TABLE IF NOT EXISTS api_tokens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(190) NOT NULL, token_hash CHAR(64) NOT NULL, scopes TEXT, is_active TINYINT DEFAULT 1, last_used_at DATETIME, created_at DATETIME, UNIQUE KEY token_hash (token_hash)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+				: "CREATE TABLE IF NOT EXISTS api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL, scopes TEXT, is_active INTEGER DEFAULT 1, last_used_at TEXT, created_at TEXT)";
+			db()->exec(sql_prefix($sql));
+			ensure_index('api_tokens', 'api_tokens_hash', '(token_hash)');
+		},
 	];
 }
 

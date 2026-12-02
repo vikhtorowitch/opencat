@@ -27,6 +27,7 @@ require ROOT . '/core/mail.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
 require ROOT . '/core/render.php';
+require ROOT . '/core/api.php';
 
 security_headers();
 fatal_log_register();

@@ -89,6 +89,7 @@ function admin_layout_start(string $title, string $active = ''): void {
                 ['messages.php', 'Сообщения', 'messages', $newMsgs],
                 ['settings.php', 'Настройки', 'settings', 0],
                 ['templates.php', 'Наборы шаблонов', 'templates', 0],
+                ['api.php', 'API для агентов', 'api', 0],
                 ['redirects.php', 'Редиректы', 'redirects', 0],
                 ['backup.php', 'Бэкап', 'backup', 0],
                 ['update.php', 'Обновление', 'update', $updateBadge],

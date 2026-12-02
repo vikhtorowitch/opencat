@@ -68,6 +68,7 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED NOT NULL DEFAULT 0, name VARCHAR(190) NOT NULL, code VARCHAR(190) NOT NULL, type VARCHAR(16) NOT NULL DEFAULT 'string', unit VARCHAR(32), options TEXT, sort INT DEFAULT 0, in_filter TINYINT DEFAULT 1, in_card TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id), KEY code (code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}product_params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, param_id INT UNSIGNED NOT NULL, value TEXT, UNIQUE KEY product_param (product_id, param_id), KEY param_id (param_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, name VARCHAR(190) NOT NULL, image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY product_id (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}api_tokens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(190) NOT NULL, token_hash CHAR(64) NOT NULL, scopes TEXT, is_active TINYINT DEFAULT 1, last_used_at DATETIME, created_at DATETIME, UNIQUE KEY token_hash (token_hash)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ];
         return [
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
@@ -86,6 +87,8 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE INDEX IF NOT EXISTS {$p}product_params_param ON {$p}product_params (param_id)",
                 "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, name TEXT NOT NULL, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
                 "CREATE INDEX IF NOT EXISTS {$p}product_variants_product ON {$p}product_variants (product_id)",
+                "CREATE TABLE IF NOT EXISTS {$p}api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL, scopes TEXT, is_active INTEGER DEFAULT 1, last_used_at TEXT, created_at TEXT)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS {$p}api_tokens_hash ON {$p}api_tokens (token_hash)",
                 "CREATE INDEX IF NOT EXISTS {$p}products_active ON {$p}products (is_active, category_id)",
                 "CREATE INDEX IF NOT EXISTS {$p}orders_created ON {$p}orders (created_at)",
                 "CREATE INDEX IF NOT EXISTS {$p}messages_unread ON {$p}messages (is_read, created_at)",
