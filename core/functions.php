@@ -402,6 +402,20 @@ function menu_items(): array {
 	return $items;
 }
 
+/**
+ * Только разделы каталога (верхний уровень) — для выпадающего «Каталог».
+ * Страницы сайта сюда не попадают: они выводятся отдельными пунктами меню.
+ */
+function catalog_menu_items(): array {
+	$items = [];
+	foreach (categories_tree()['root'] as $id) {
+		$c = cat_by($id);
+		if (!$c) continue;
+		$items[] = ['url' => cat_url($c), 'title' => $c['title']];
+	}
+	return $items;
+}
+
 // ---------- Ограничение частоты (антиспам / антиперебор) ----------
 
 function client_ip(): string {

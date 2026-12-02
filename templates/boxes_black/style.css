@@ -102,10 +102,12 @@ h1, h2, h3, h4 { line-height: 1.14; }
 	position: absolute; top: calc(100% + 12px); left: -12px; min-width: 240px; padding: 8px;
 	background: #0f130c; border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
 	box-shadow: 0 18px 40px -18px #000; display: none; z-index: 30;
+	max-height: calc(100vh - 140px); overflow-y: auto; overscroll-behavior: contain;
 }
 .nav-drop:hover .nav-drop-menu, .nav-drop:focus-within .nav-drop-menu { display: block; }
 .nav-drop-menu a { display: block; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
 .nav-drop-menu a:hover { background: rgba(163,230,53,.1); color: var(--c-pri); }
+.nav-drop-menu .ndm-all { color: var(--c-pri); font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.08); border-radius: 0; margin-bottom: 4px; }
 
 .header-phone { margin-left: auto; display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
 .header-phone .ph-ico {
@@ -528,12 +530,25 @@ h1, h2, h3, h4 { line-height: 1.14; }
 	.header-in { gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
 	.logo img { width: 44px; height: 44px; border-radius: 10px; }
 	.logo-text { font-size: 12.5px; }
-	.header-nav { order: 3; width: 100%; gap: 14px; font-size: 13px; overflow-x: auto; padding-bottom: 2px; }
+	.header-nav { order: 3; width: 100%; gap: 10px 14px; font-size: 13px; flex-wrap: wrap; overflow: visible; padding-bottom: 2px; }
 	.header-phone { order: 2; margin-left: auto; }
 	.header-phone .ph-ico { width: 26px; height: 26px; }
 	.header-phone strong { font-size: 13px; }
 	.header-tools { order: 4; width: 100%; justify-content: flex-end; }
 	.cart-link { margin-left: auto; }
+	/* «Каталог» на телефоне — обычный блок, раскрывается в потоке:
+	   без position:absolute, без обрезки и горизонтального скролла */
+	.nav-drop { width: 100%; }
+	.nav-drop::before { display: none; }
+	.nav-drop > a { padding: 6px 0; }
+	.nav-drop-menu {
+		position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px;
+		min-width: 0; width: 100%; margin: 4px 0 2px; padding: 4px; max-height: none; overflow: visible;
+		box-shadow: none; border-color: rgba(255,255,255,.08);
+	}
+	.nav-drop-menu a { padding: 7px 9px; font-size: 12.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* «Все товары» — это и есть ссылка «Каталог», на телефоне она лишняя */
+	.nav-drop-menu .ndm-all { display: none; }
 	.hero { min-height: 0; border-radius: 0; }
 	.hero-in { padding: 28px 18px 32px; max-width: 100%; }
 	.hero h1 { font-size: 32px; letter-spacing: -.6px; }

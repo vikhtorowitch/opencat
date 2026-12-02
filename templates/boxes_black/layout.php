@@ -42,7 +42,8 @@
                         <div class="nav-drop">
                                 <a href="<?= e(url('/catalog')) ?>">Каталог</a>
                                 <div class="nav-drop-menu">
-                                        <?php foreach (menu_items() as $m): ?>
+                                        <a class="ndm-all" href="<?= e(url('/catalog')) ?>">Все товары</a>
+                                        <?php foreach (catalog_menu_items() as $m): ?>
                                         <a href="<?= e(url($m['url'])) ?>"><?= e($m['title']) ?></a>
                                         <?php endforeach; ?>
                                 </div>
