@@ -144,7 +144,8 @@ function img_unlink(?string $file): void {
  * обновляются вместе с сайтом.
  */
 function img_is_asset(?string $file): bool {
-	return (bool)preg_match('#^assets/demo/[A-Za-z0-9._-]+\.(jpe?g|png|webp|gif)$#i', (string)$file);
+	// допускаем одну подпапку: assets/demo/box-001.jpg или assets/demo/bf/name.jpg
+	return (bool)preg_match('#^assets/demo/(?:[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.(jpe?g|png|webp|gif)$#i', (string)$file);
 }
 
 /**
