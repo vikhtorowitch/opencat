@@ -16,6 +16,9 @@ assets/style.css.src
 # архивы релизов (собираются tools/make-release.php)
 dist/*
 
+# статические превью для локальной проверки шаблонов
+preview-*.html
+
 # Архивы сборки/выгрузки
 *.zip
 *.tar.gz
