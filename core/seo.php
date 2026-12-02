@@ -28,11 +28,13 @@ function ctx_jsonld(array $obj): void {
         if (!empty($CTX)) $CTX['jsonld'][] = $obj;
 }
 
-/** Абсолютный URL картинки из uploads (для OG и JSON-LD) */
+/** Абсолютный URL картинки из uploads или поставки (для OG и JSON-LD) */
 function img_abs(?string $f): string {
         $f = (string)$f;
         if ($f === '') return '';
         if (strpos($f, 'http://') === 0 || strpos($f, 'https://') === 0) return $f;
+        // файл поставки лежит в assets/demo/, а не в uploads/
+        if (function_exists('img_is_asset') && img_is_asset($f)) return site_url() . '/' . $f;
         return site_url() . '/uploads/' . ltrim($f, '/');
 }
 

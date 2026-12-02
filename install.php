@@ -281,8 +281,10 @@ if (is_post() && !$installed) {
                                 ];
                                 $catIds = [];
                                 foreach ($demo as $i => $d) {
+                                        // картинка остаётся в assets/demo/ — без копий в uploads
+                                        $catImg = is_file(ROOT . '/assets/demo/' . $d[4]) ? 'assets/demo/' . $d[4] : '';
                                         $pdo->prepare("INSERT INTO {$p}categories (parent_id, title, slug, description, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,?)")
-                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $d[4], $i + 1, $now, $now]);
+                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $catImg, $i + 1, $now, $now]);
                                         $catIds[$i] = (int)$pdo->lastInsertId();
                                 }
 
@@ -303,16 +305,9 @@ if (is_post() && !$installed) {
                                         $file = $d[7] ?? '';
                                         $images = [];
                                         if ($file !== '' && is_file(ROOT . '/assets/demo/' . $file)) {
-                                                // демо-картинку прогоняем через обычную обработку загрузок:
-                                                // полный вариант, миниатюра и WebP — как у фото, загруженных через админку
-                                                $processed = function_exists('img_process') ? img_process(ROOT . '/assets/demo/' . $file) : null;
-                                                if ($processed) {
-                                                        $images[] = $processed;
-                                                } else {
-                                                        // GD не справился — хотя бы копируем файл, чтобы карточка не была пустой
-                                                        $name = 'demo-' . $i . '-' . substr(md5($file), 0, 6) . '.jpg';
-                                                        if (@copy(ROOT . '/assets/demo/' . $file, ROOT . '/uploads/' . $name)) $images[] = $name;
-                                                }
+                                                // ссылка на файл поставки: не копируем и не конвертируем —
+                                                // assets/demo/ уже оптимизирован и обновляется вместе с сайтом
+                                                $images[] = 'assets/demo/' . $file;
                                         }
                                         // метки: первый — хит, второй — новинка, первые четыре — в «Популярные товары»
                                         $isHit = $i === 0 ? 1 : 0;
@@ -365,14 +360,8 @@ if (is_post() && !$installed) {
                                 $firstPid = (int)$pdo->query("SELECT id FROM {$p}products WHERE slug='yashchik-podarochnyy-001'")->fetchColumn();
                                 if ($firstPid) {
                                         foreach ([['Лента бежевая', 'box-001.jpg', 1], ['Лента зелёная', 'box-007.jpg', 2]] as $v) {
-                                                $vimg = null;
-                                                if (is_file(ROOT . '/assets/demo/' . $v[1])) {
-                                                        $vimg = function_exists('img_process') ? img_process(ROOT . '/assets/demo/' . $v[1]) : null;
-                                                        if (!$vimg) {
-                                                                $vname = 'demo-variant-' . substr(md5($v[1]), 0, 6) . '.jpg';
-                                                                if (@copy(ROOT . '/assets/demo/' . $v[1], ROOT . '/uploads/' . $vname)) $vimg = $vname;
-                                                        }
-                                                }
+                                                // картинка варианта — тоже ссылка на поставку, без копий
+                                                $vimg = is_file(ROOT . '/assets/demo/' . $v[1]) ? 'assets/demo/' . $v[1] : null;
                                                 $pdo->prepare("INSERT INTO {$p}product_variants (product_id, name, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,1,?,?)")
                                                         ->execute([$firstPid, $v[0], $vimg, $v[2], $now, $now]);
                                         }

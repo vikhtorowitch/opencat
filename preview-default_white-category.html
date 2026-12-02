@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ящики из фанеры оптом</title>
+<meta name="description" content="Фанерные ящики"><link rel="canonical" href="https://x.ru/"><meta property="og:site_name" content="Ящики из фанеры оптом">
+<meta property="og:title" content="Ящики из фанеры оптом">
+<meta property="og:description" content="Фанерные ящики"><meta property="og:type" content="website">
+<meta property="og:url" content="https://x.ru/"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon-site.ico" type="image/x-icon">
+<link rel="stylesheet" href="file:///D:/git/opencat/templates/default_white/style.css">
+</head>
+<body>
+<header class="site-header">
+	<div class="wrap header-in">
+		<a class="logo" href="/">Ящики из фанеры оптом</a>
+		<form class="search" action="/search" method="get" role="search">
+			<input type="search" name="q" placeholder="Поиск товаров" value="" aria-label="Поиск">
+			<button type="submit">Найти</button>
+		</form>
+				<div class="header-phone">
+			<a class="header-phone-num" href="tel:+74951234567">+7 (495) 123-45-67</a>
+			<a class="header-callback" href="/callback">Заказать звонок</a>
+		</div>
+						<a class="cart-link" href="/cart">Корзина <span class="cart-n">2</span></a>
+	</div>
+	<nav class="main-nav" aria-label="Главное меню"><div class="wrap nav-in">
+		<a href="/catalog">Каталог</a>
+				<a href="/news">Новости</a>
+		<a href="/contacts">Контакты</a>
+		<a class="nav-price" href="/price">Оптовый прайс</a>
+	</div></nav>
+</header>
+<main class="wrap main-content">
+<nav class="breadcrumbs"><a href="/">Главная</a><span class="crumb-sep">/</span><span class="crumb-cur">Подарочные ящики</span></nav>
+<div class="cat-head-row">
+	<h1>Подарочные ящики</h1>
+	</div>
+
+<div class="cat-desc">Ящики для подарков.</div>
+
+<div class="cat-layout">
+	<aside class="cat-side">
+					<form class="param-filter" method="get" action="/catalog/x">
+	<div class="pf-title">Фильтр</div>
+
+		<div class="pf-group">
+		<div class="pf-name">Размер <span class="pf-unit">, см</span></div>
+
+								<div class="pf-slider" data-min="10" data-max="60">
+				<div class="pf-range">
+					<input type="number" step="1" min="0" name="pf[size][min]" value="" placeholder="от 10" data-role="min">
+					<span class="pf-dash">—</span>
+					<input type="number" step="1" min="0" name="pf[size][max]" value="" placeholder="до 60" data-role="max">
+				</div>
+				<div class="pf-track">
+					<div class="pf-fill"></div>
+					<input type="range" step="1" min="10" max="60" value="10" data-role="rmin" aria-label="Размер: от">
+					<input type="range" step="1" min="10" max="60" value="60" data-role="rmax" aria-label="Размер: до">
+				</div>
+				<div class="pf-bounds"><span>10</span><span>60</span></div>
+			</div>
+
+			</div>
+		<div class="pf-group">
+		<div class="pf-name">Нанесение логотипа</div>
+
+					<div class="pf-bools">
+				<label class="pf-radio"><input type="radio" name="pf[logo]" value="" checked> Все</label>
+				<label class="pf-radio"><input type="radio" name="pf[logo]" value="1"> Да</label>
+				<label class="pf-radio"><input type="radio" name="pf[logo]" value="0"> Нет</label>
+			</div>
+
+			</div>
+		<div class="pf-group">
+		<div class="pf-name">Материал</div>
+
+								<div class="pf-list">
+								<label class="pf-check">
+					<input type="checkbox" name="pf[mat][]" value="Фанера">
+					<span class="pf-box" aria-hidden="true"></span>
+					<span>Фанера</span>
+				</label>
+								<label class="pf-check">
+					<input type="checkbox" name="pf[mat][]" value="Дерево">
+					<span class="pf-box" aria-hidden="true"></span>
+					<span>Дерево</span>
+				</label>
+							</div>
+
+			</div>
+	
+	<div class="pf-actions">
+		<button class="btn btn-pri" type="submit">Применить</button>
+		<a class="btn" href="/catalog/x">Сбросить фильтр</a>
+	</div>
+</form>
+
+<script>
+(function () {
+	document.querySelectorAll('.pf-slider').forEach(function (box) {
+		var lo = parseFloat(box.getAttribute('data-min'));
+		var hi = parseFloat(box.getAttribute('data-max'));
+		var rmin = box.querySelector('[data-role=rmin]');
+		var rmax = box.querySelector('[data-role=rmax]');
+		var imin = box.querySelector('[data-role=min]');
+		var imax = box.querySelector('[data-role=max]');
+		var fill = box.querySelector('.pf-fill');
+		if (!rmin || !rmax) return;
+
+		function paint() {
+			var a = (parseFloat(rmin.value) - lo) / (hi - lo);
+			var b = (parseFloat(rmax.value) - lo) / (hi - lo);
+			fill.style.left = (a * 100) + '%';
+			fill.style.right = ((1 - b) * 100) + '%';
+		}
+		function sync(from) {
+			rmin.value = Math.round(parseFloat(rmin.value) || lo);
+			rmax.value = Math.round(parseFloat(rmax.value) || hi);
+			if (parseFloat(rmin.value) > parseFloat(rmax.value)) {
+				if (from === 'rmin') rmin.value = rmax.value;
+				else rmax.value = rmin.value;
+			}
+			imin.value = rmin.value;
+			imax.value = rmax.value;
+			paint();
+		}
+		rmin.addEventListener('input', function () { sync('rmin'); });
+		rmax.addEventListener('input', function () { sync('rmax'); });
+		imin.addEventListener('input', function () {
+			if (imin.value !== '') rmin.value = Math.round(parseFloat(imin.value));
+			paint();
+		});
+		imax.addEventListener('input', function () {
+			if (imax.value !== '') rmax.value = Math.round(parseFloat(imax.value));
+			paint();
+		});
+		paint();
+	});
+})();
+</script>
+		
+			</aside>
+
+	<div class="cat-main">
+
+		
+				<div class="grid products-grid">
+						<a class="card product-card" href="/catalog/x/p0">
+				<div class="card-img">
+					<img src="file:///D:/git/opencat/assets/demo/box-004.jpg" alt="Ящик подарочный с ручкой">					<span class="badge badge-hit">Хит</span>									</div>
+				<div class="card-body">
+					<div class="card-title">Ящик подарочный с ручкой</div>
+					<div class="card-sku">Арт. ЯЩ-001</div>					<div class="card-desc">30×20×15 см</div>					<div class="price">120 ₽</div>
+				</div>
+			</a>
+						<a class="card product-card" href="/catalog/x/p1">
+				<div class="card-img">
+					<img src="file:///D:/git/opencat/assets/demo/box-003.jpg" alt="Ящик декоративный реечный">										<span class="badge badge-new">Новинка</span>				</div>
+				<div class="card-body">
+					<div class="card-title">Ящик декоративный реечный</div>
+					<div class="card-sku">Арт. ЯЩ-002</div>					<div class="card-desc">40×30×20 см</div>					<div class="price">110 ₽</div>
+				</div>
+			</a>
+						<a class="card product-card" href="/catalog/x/p2">
+				<div class="card-img">
+					<img src="file:///D:/git/opencat/assets/demo/cat-basket.jpg" alt="Корзина плетёная с ручками">														</div>
+				<div class="card-body">
+					<div class="card-title">Корзина плетёная с ручками</div>
+					<div class="card-sku">Арт. КРЗ-003</div>					<div class="card-desc">⌀ 35 см</div>					<div class="price">150 ₽</div>
+				</div>
+			</a>
+					</div>
+				
+	</div>
+</div>
+</main>
+<footer class="site-footer">
+	<div class="wrap footer-in">
+		<div class="footer-col">
+			<strong>Ящики из фанеры оптом</strong>
+			<div>Тел.: +7 (495) 123-45-67</div>			<div>E-mail: hello@yashiki.ru</div>			<div>Москва, ул. Фанерная, 1</div>			<div>Пн–Пт 9:00–19:00</div>		</div>
+		<div class="footer-col footer-menu">
+						<a href="/price">Оптовый прайс</a>
+			<a href="/contacts">Контакты</a>
+		</div>
+		<div class="footer-col copyright">
+			© 2026 Ящики из фанеры оптом<br>
+			<span class="muted">Работает на <a class="cms-brand" href="https://github.com/vikhtorowitch/opencat" target="_blank" rel="noopener" title="OpenCat — лёгкая CMS"><span>OpenCat</span><img src="file:///D:/git/opencat/assets/logo.png" alt="" width="16" height="16"></a></span>
+		</div>
+	</div>
+</footer>
+</body>
+</html>

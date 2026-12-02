@@ -139,22 +139,45 @@ function img_unlink(?string $file): void {
 }
 
 /**
+ * Значение картинки — файл поставки (assets/demo/...), а не имя в uploads.
+ * Такие картинки не копируются в uploads: они уже лежат в поставке и
+ * обновляются вместе с сайтом.
+ */
+function img_is_asset(?string $file): bool {
+	return (bool)preg_match('#^assets/demo/[A-Za-z0-9._-]+\.(jpe?g|png|webp|gif)$#i', (string)$file);
+}
+
+/**
  * HTML <picture> с WebP-версией и ленивой загрузкой.
- * $file — имя из uploads; $thumb — использовать миниатюру.
+ * $file — имя из uploads или путь вида assets/demo/box-001.jpg;
+ * $thumb — использовать миниатюру (для файлов поставки миниатюр нет — отдаём оригинал).
  */
 function img_tag(?string $file, bool $thumb = false, string $alt = '', string $class = ''): string {
-	if (!$file || strpos($file, '/') !== false || strpos($file, '\\') !== false || strpos($file, "..") !== false) return '';
+	if (!$file) return '';
+	$cls = $class !== '' ? ' class="' . e($class) . '"' : '';
+
+	// картинка из поставки: без копий и без миниатюр
+	if (img_is_asset($file)) {
+		$s = '<picture>';
+		$webp = preg_replace('/\.[a-z0-9]+$/i', '.webp', $file);
+		if (is_file(ROOT . '/' . $webp)) {
+			$s .= '<source type="image/webp" srcset="' . e(url('/' . $webp)) . '">';
+		}
+		$s .= '<img src="' . e(url('/' . $file)) . '" alt="' . e($alt) . '" loading="lazy" decoding="async"' . $cls . '></picture>';
+		return $s;
+	}
+
+	if (strpos($file, '/') !== false || strpos($file, '\\') !== false || strpos($file, "..") !== false) return '';
 	$dir = $thumb ? 'uploads/th/' : 'uploads/';
 	$base = pathinfo($file, PATHINFO_FILENAME);
 	$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 	$src = url('/' . $dir . $base . '.' . $ext);
-	// миниатюры может не быть (демо-картинки, старые загрузки, недоступная для записи папка th)
+	// миниатюры может не быть (старые загрузки, недоступная для записи папка th)
 	// — тогда показываем полное изображение, браузер уменьшит его сам
 	if ($thumb && !is_file(ROOT . '/' . $dir . $base . '.' . $ext) && !is_file(ROOT . '/' . $dir . $base . '.webp')) {
 		$dir = 'uploads/';
 		$src = url('/' . $dir . $base . '.' . $ext);
 	}
-	$cls = $class !== '' ? ' class="' . e($class) . '"' : '';
 	$s = '<picture>';
 	if (is_file(ROOT . '/' . $dir . $base . '.webp')) {
 		$s .= '<source type="image/webp" srcset="' . e(url('/' . $dir . $base . '.webp')) . '">';
