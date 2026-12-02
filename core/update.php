@@ -143,86 +143,161 @@ function schema_migrations(): array {
 			}
 		},
 		9 => function (): void {
-			// Обновление демо-каталога: заменяем старые демо-товары новым
-			// ассортиментом (ящики, корзины, кашпо). Трогаем только товары
-			// с известными демо-slug — товары пользователя остаются как есть.
-			$catalogFile = ROOT . '/core/demo_catalog.php';
-			if (!is_file($catalogFile)) return; // неполный пакет обновления — пропускаем
-			require_once $catalogFile;
-
-			try {
-				// 1. удаляем старые демо-товары
-				foreach (demo_products_legacy_slugs() as $slug) {
-					$row = q1("SELECT id FROM products WHERE slug=?", [$slug]);
-					if (!$row) continue;
-					$pid = (int)$row['id'];
-					q("DELETE FROM product_variants WHERE product_id=?", [$pid]);
-					q("DELETE FROM product_params WHERE product_id=?", [$pid]);
-					q("DELETE FROM products WHERE id=?", [$pid]);
-				}
-
-				// 2. разделы: slug -> id (уже установленный сайт)
-				$catIds = [];
-				foreach (demo_categories() as $c) {
-					$row = q1("SELECT id FROM categories WHERE slug=?", [$c[0]]);
-					if ($row) $catIds[$c[0]] = (int)$row['id'];
-				}
-				if (!$catIds) return; // каталог не демонстрационный — ничего не делаем
-
-				// 3. параметры по разделам (если их ещё нет)
-				$paramIds = [];
-				foreach (demo_categories() as $c) {
-					if ($c[2] !== '') continue;
-					if (empty($catIds[$c[0]])) continue;
-					$cid = (int)$catIds[$c[0]];
-					$psort = 0;
-					foreach (demo_params() as $pr) {
-						[$code, $name, $type, $unit, $options, $psort] = $pr;
-						$ex = q1("SELECT id FROM params WHERE category_id=? AND code=?", [$cid, $code]);
-						if ($ex) {
-							$paramIds[$c[0]][$code] = (int)$ex['id'];
-							continue;
-						}
-						q("INSERT INTO params (category_id, name, code, type, unit, options, sort, in_filter, in_card, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,1,?,?)",
-							[$cid, $name, $code, $type, $unit, $options ? json_encode($options, JSON_UNESCAPED_UNICODE) : null, $psort, now(), now()]);
-						$paramIds[$c[0]][$code] = (int)last_id();
-					}
-				}
-
-				// 4. товары, которых ещё нет
-				$prodSort = [];
-				foreach (demo_products() as $d) {
-					if (empty($catIds[$d['cat']])) continue;
-					if (q1("SELECT id FROM products WHERE slug=?", [$d['slug']])) continue; // уже есть
-
-					$cid = (int)$catIds[$d['cat']];
-					$img = is_file(ROOT . '/assets/demo/' . basename($d['image'])) ? $d['image'] : '';
-					$images = $img !== '' ? [$img] : [];
-					$prodSort[$d['cat']] = ($prodSort[$d['cat']] ?? 0) + 1;
-
-					q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)",
-						[$cid, $d['title'], $d['slug'], $d['sku'], $d['price'], $d['short'], $d['desc'],
-							json_encode($images, JSON_UNESCAPED_UNICODE), $prodSort[$d['cat']],
-							$d['hit'] ? 1 : 0, $d['new'] ? 1 : 0, $d['featured'] ? 1 : 0, now(), now()]);
-					$pid = (int)last_id();
-
-					$paramCat = $d['cat'];
-					if (!isset($paramIds[$paramCat])) {
-						foreach (demo_categories() as $c) {
-							if ($c[0] === $d['cat']) { $paramCat = $c[2] !== '' ? $c[2] : $c[0]; break; }
-						}
-					}
-					foreach ($d['params'] as $code => $val) {
-						if (empty($paramIds[$paramCat][$code])) continue;
-						q("INSERT INTO product_params (product_id, param_id, value) VALUES (?,?,?)",
-							[$pid, $paramIds[$paramCat][$code], $val]);
-					}
-				}
-			} catch (Throwable $e) {
-				// демо-данные не критичны: сайт должен обновиться даже при сбое
-			}
+			// Обновление демо-каталога: старые демо-товары заменяются новым
+			// ассортиментом. Товары пользователя не затрагиваются.
+			demo_replace_catalog();
+		},
+		10 => function (): void {
+			// Повторная уборка: у кого миграция 9 уже прошла, но остались
+			// товары от более старых поколений демо (электроника, первые ящики).
+			demo_replace_catalog();
 		},
 	];
+}
+
+/**
+ * Заменить демо-товары новым каталогом.
+ *
+ * Удаляет товары, которые являются демонстрационными: известные демо-slug
+ * (всех поколений) или картинки из поставки (assets/demo/… и старые копии
+ * demo-… в uploads). Товары пользователя остаются. Затем добавляет
+ * недостающие позиции нового каталога вместе с параметрами.
+ *
+ * Возвращает ['deleted' => int, 'added' => int].
+ */
+function demo_replace_catalog(): array {
+	$res = ['deleted' => 0, 'added' => 0];
+	$catalogFile = ROOT . '/core/demo_catalog.php';
+	if (!is_file($catalogFile)) return $res; // неполный пакет обновления — пропускаем
+	require_once $catalogFile;
+
+	// slug нового каталога — их удалять нельзя
+	$keep = [];
+	foreach (demo_products() as $d) $keep[$d['slug']] = true;
+	$legacy = demo_products_legacy_slugs();
+
+	try {
+		// ---------- 1. убрать старые демо-товары ----------
+		foreach (q("SELECT id, slug, images FROM products")->fetchAll() as $r) {
+			$slug = (string)$r['slug'];
+			if (isset($keep[$slug])) continue;
+
+			$isDemo = in_array($slug, $legacy, true);
+			if (!$isDemo) {
+				// картинки: файл поставки или старая копия demo-<индекс>-<хэш>.jpg
+				foreach ((array)(json_decode((string)$r['images'], true) ?: []) as $f) {
+					$f = (string)$f;
+					if (strpos($f, 'assets/demo/') === 0 || preg_match('#^demo-\d+-[a-f0-9]+\.#i', $f)) {
+						$isDemo = true;
+						break;
+					}
+				}
+			}
+			if (!$isDemo) continue; // товар пользователя — не трогаем
+
+			$pid = (int)$r['id'];
+			q("DELETE FROM product_variants WHERE product_id=?", [$pid]);
+			q("DELETE FROM product_params WHERE product_id=?", [$pid]);
+			q("DELETE FROM products WHERE id=?", [$pid]);
+			$res['deleted']++;
+		}
+
+		// осиротевшие копии демо-картинок — убираем сразу после удаления товаров
+		demo_cleanup_files();
+
+		// ---------- 2. разделы: slug -> id ----------
+		$catIds = [];
+		foreach (demo_categories() as $c) {
+			$row = q1("SELECT id FROM categories WHERE slug=?", [$c[0]]);
+			if ($row) $catIds[$c[0]] = (int)$row['id'];
+		}
+		if (!$catIds) return $res; // каталог не демонстрационный
+
+		// ---------- 3. параметры по разделам ----------
+		$paramIds = [];
+		foreach (demo_categories() as $c) {
+			if ($c[2] !== '' || empty($catIds[$c[0]])) continue;
+			$cid = (int)$catIds[$c[0]];
+			foreach (demo_params() as $pr) {
+				[$code, $name, $type, $unit, $options, $psort] = $pr;
+				$ex = q1("SELECT id FROM params WHERE category_id=? AND code=?", [$cid, $code]);
+				if ($ex) {
+					$paramIds[$c[0]][$code] = (int)$ex['id'];
+					continue;
+				}
+				q("INSERT INTO params (category_id, name, code, type, unit, options, sort, in_filter, in_card, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,1,?,?)",
+					[$cid, $name, $code, $type, $unit, $options ? json_encode($options, JSON_UNESCAPED_UNICODE) : null, $psort, now(), now()]);
+				$paramIds[$c[0]][$code] = (int)last_id();
+			}
+		}
+
+		// ---------- 4. добавить недостающие товары ----------
+		$prodSort = [];
+		foreach (demo_products() as $d) {
+			if (empty($catIds[$d['cat']])) continue;
+			if (q1("SELECT id FROM products WHERE slug=?", [$d['slug']])) continue; // уже есть
+
+			$cid = (int)$catIds[$d['cat']];
+			$img = is_file(ROOT . '/assets/demo/' . basename($d['image'])) ? $d['image'] : '';
+			$images = $img !== '' ? [$img] : [];
+			$prodSort[$d['cat']] = ($prodSort[$d['cat']] ?? 0) + 1;
+
+			q("INSERT INTO products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)",
+				[$cid, $d['title'], $d['slug'], $d['sku'], $d['price'], $d['short'], $d['desc'],
+					json_encode($images, JSON_UNESCAPED_UNICODE), $prodSort[$d['cat']],
+					$d['hit'] ? 1 : 0, $d['new'] ? 1 : 0, $d['featured'] ? 1 : 0, now(), now()]);
+			$pid = (int)last_id();
+			$res['added']++;
+
+			// значения параметров: набор раздела, для подраздела — набор родителя
+			$paramCat = $d['cat'];
+			if (!isset($paramIds[$paramCat])) {
+				foreach (demo_categories() as $c) {
+					if ($c[0] === $d['cat']) { $paramCat = $c[2] !== '' ? $c[2] : $c[0]; break; }
+				}
+			}
+			foreach ($d['params'] as $code => $val) {
+				if (empty($paramIds[$paramCat][$code])) continue;
+				q("INSERT INTO product_params (product_id, param_id, value) VALUES (?,?,?)",
+					[$pid, $paramIds[$paramCat][$code], $val]);
+			}
+		}
+	} catch (Throwable $e) {
+		// демо-данные не критичны: сайт должен обновиться даже при сбое
+	}
+
+	// ---------- 5. убрать осиротевшие копии демо-картинок из uploads ----------
+	demo_cleanup_files();
+
+	return $res;
+}
+
+/**
+ * Удалить копии демо-картинок в uploads, на которые больше не ссылается
+ * ни один товар. Старые версии копировали демо-фото как demo-<индекс>-<хэш>.jpg.
+ */
+function demo_cleanup_files(): void {
+	try {
+		$used = [];
+		foreach (q("SELECT images FROM products")->fetchAll() as $row) {
+			foreach ((array)(json_decode((string)$row['images'], true) ?: []) as $f) {
+				$used[basename((string)$f)] = true;
+			}
+		}
+		foreach (['uploads', 'uploads/th'] as $dir) {
+			$abs = ROOT . '/' . $dir;
+			if (!is_dir($abs)) continue;
+			foreach (glob($abs . '/demo-*') ?: [] as $f) {
+				$name = basename($f);
+				if (!preg_match('#^demo-\d+-[a-f0-9]{6}\.(jpe?g|png|webp)$#i', $name)) continue;
+				$base = preg_replace('#\.(jpe?g|png|webp)$#i', '', $name);
+				if (isset($used[$name]) || isset($used[$base . '.jpg']) || isset($used[$base . '.png'])) continue;
+				@unlink($f);
+			}
+		}
+	} catch (Throwable $e) {
+		// уборка файлов не критична
+	}
 }
 
 /** Актуальная версия схемы */

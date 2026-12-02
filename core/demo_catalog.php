@@ -306,9 +306,13 @@ function demo_params(): array {
 	];
 }
 
-/** Старые демо-товары (до 1.3.1) — их можно безопасно заменить при обновлении */
+/** Старые демо-товары (все поколения) — их можно безопасно заменить при обновлении */
 function demo_products_legacy_slugs(): array {
 	return [
+		// самое первое демо: электроника и мелочи
+		'kruzhka-keramicheskaya', 'naushniki-airsound', 'poverbank-10000',
+		'umnaya-lampa-led', 'kabel-usb-c', 'yashchik-reechnyy',
+		// демо «Ящики из фанеры» (до 1.3.1)
 		'yashchik-s-ruchkoy', 'yashchik-dekorativnyy-reechnyy', 'korzina-pletenaya',
 		'kashpo-poliroltang', 'yashchik-podarochnyy-001', 'yashchik-podarochnyy-gravirovka',
 		'yashchik-na-magnitah', 'yashchik-shestigrannyy', 'yashchik-dlya-vizitok',
