@@ -269,98 +269,68 @@ if (is_post() && !$installed) {
                         $now = date('Y-m-d H:i:s');
 
                         if ((int)$pdo->query("SELECT COUNT(*) FROM {$p}categories")->fetchColumn() === 0) {
-                                // демо-каталог: фанерные ящики и подарочная упаковка
-                                $demo = [
-                                        // [индекс родителя, title, slug, описание, картинка в assets/demo]
-                                        [0, 'Подарочные ящики', 'podarochnye-yashchiki', 'Подарочные ящики из фанеры с лентами и гравировкой.', 'box-001.jpg'],
-                                        [0, 'Интерьерные ящики', 'interernye-yashchiki', 'Ящики для хранения и декора интерьера.', 'cat-interior.jpg'],
-                                        [0, 'Плетёные корзины', 'pletenye-korziny', 'Плетёные корзины для дома и подарков.', 'cat-basket.jpg'],
-                                        [0, 'Кашпо из полиротанга', 'kashpo-iz-polirotanga', 'Кашпо для растений из полиротанга.', 'cat-planter.jpg'],
-                                        [0, 'Изготовление на заказ', 'izgotovlenie-na-zakaz', 'Изготовим ящики под ваши размеры и брендирование.', 'box-008.jpg'],
-                                        [1, 'Подарочные ящики с гравировкой', 's-gravirovkoy', 'Ящики с логотипом или рисунком на крышке.', 'box-002.jpg'],
-                                        [1, 'Ящики с лентой', 's-lentoy', 'Подарочные ящики с атласной лентой.', 'box-001.jpg'],
-                                ];
+                                require_once ROOT . '/core/demo_catalog.php';
+
+                                // разделы: slug -> id (данные не зависят от порядка вставки)
                                 $catIds = [];
-                                foreach ($demo as $i => $d) {
-                                        // картинка остаётся в assets/demo/ — без копий в uploads
-                                        $catImg = is_file(ROOT . '/assets/demo/' . $d[4]) ? 'assets/demo/' . $d[4] : '';
-                                        // индексы 1-based: 0 — корень каталога, иначе id уже созданного раздела
-                                        $parentId = $d[0] === 0 ? 0 : (int)($catIds[$d[0]] ?? 0);
+                                $sort = 0;
+                                foreach (demo_categories() as $c) {
+                                        [$slug, $title, $parentSlug, $desc, $img] = $c;
+                                        $sort++;
+                                        $parentId = $parentSlug !== '' ? (int)($catIds[$parentSlug] ?? 0) : 0;
+                                        $catImg = is_file(ROOT . '/assets/demo/' . $img) ? 'assets/demo/' . $img : '';
                                         $pdo->prepare("INSERT INTO {$p}categories (parent_id, title, slug, description, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,?)")
-                                                ->execute([$parentId, $d[1], $d[2], $d[3], $catImg, $i + 1, $now, $now]);
-                                        $catIds[$i + 1] = (int)$pdo->lastInsertId();
+                                                ->execute([$parentId, $title, $slug, $desc, $catImg, $sort, $now, $now]);
+                                        $catIds[$slug] = (int)$pdo->lastInsertId();
                                 }
 
-                                $prods = [
-                                        // [индекс раздела (1-based), название, slug, артикул, цена, кратко, полное, картинка]
-                                        [1, 'Ящик подарочный с ручкой', 'yashchik-s-ruchkoy', 'ЯЩ-001', 120, '30 × 20 × 15 см', 'Фанерный ящик с ручкой — универсальная упаковка для подарков и корпоративных наборов.', 'box-004.jpg'],
-                                        [2, 'Ящик декоративный реечный', 'yashchik-dekorativnyy-reechnyy', 'ЯЩ-002', 110, '40 × 30 × 20 см', 'Реечный ящик из фанеры с видимыми планками — для декора и хранения.', 'box-003.jpg'],
-                                        [3, 'Корзина плетёная с ручками', 'korzina-pletenaya', 'КРЗ-003', 150, '⌀ 35 см, h 20 см', 'Плетёная корзина с двумя ручками: для дома, подарков и декора.', 'cat-basket.jpg'],
-                                        [4, 'Кашпо из полиротанга', 'kashpo-polirotang', 'КШ-004', 160, '⌀ 30 см, h 25 см', 'Кашпо из полиротанга — не боится влаги, подходит для интерьера и улицы.', 'cat-planter.jpg'],
-                                        [1, 'Ящик подарочный №001', 'yashchik-podarochnyy-001', 'ЯЩ-005', 130, '30 × 20 × 15 см, лента', 'Стильный фанерный ящик для подарков с атласной лентой. Можно добавить логотип.', 'box-001.jpg'],
-                                        [6, 'Ящик подарочный с гравировкой', 'yashchik-podarochnyy-gravirovka', 'ЯЩ-006', 150, '25 × 25 × 12 см', 'Фанерный ящик с лазерной гравировкой на крышке — логотип, надпись или рисунок.', 'box-002.jpg'],
-                                        [1, 'Ящик с крышкой на магнитах', 'yashchik-na-magnitah', 'ЯЩ-007', 140, '30 × 20 × 10 см', 'Крышка держится на скрытых магнитах — аккуратный внешний вид без крепежа.', 'box-005.jpg'],
-                                        [1, 'Ящик шестигранный для подарков', 'yashchik-shestigrannyy', 'ЯЩ-008', 160, '25 × 22 × 12 см', 'Необычная геометрия для запоминающейся упаковки. Натуральная фанера.', 'box-006.jpg'],
-                                        [5, 'Ящик для визиток и промо', 'yashchik-dlya-vizitok', 'ЯЩ-009', 90, '20 × 12 × 8 см', 'Компактный ящик для визиток, флешек и промо-наборов с местом под печать логотипа.', 'box-008.jpg'],
-                                        [2, 'Ящик-органайзер интерьерный', 'yashchik-organayzer', 'ЯЩ-010', 170, '40 × 30 × 20 см', 'Ящик для хранения вещей в интерьере: игрушки, текстиль, мелочи.', 'interior.jpg'],
-                                ];
-                                foreach ($prods as $i => $d) {
-                                        $file = $d[7] ?? '';
-                                        $images = [];
-                                        if ($file !== '' && is_file(ROOT . '/assets/demo/' . $file)) {
-                                                // ссылка на файл поставки: не копируем и не конвертируем —
-                                                // assets/demo/ уже оптимизирован и обновляется вместе с сайтом
-                                                $images[] = 'assets/demo/' . $file;
-                                        }
-                                        // метки: первый — хит, второй — новинка, первые четыре — в «Популярные товары»
-                                        $isHit = $i === 0 ? 1 : 0;
-                                        $isNew = $i === 1 ? 1 : 0;
-                                        $isFeatured = $i < 4 ? 1 : 0;
-                                        $pdo->prepare("INSERT INTO {$p}products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)")
-                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $d[4], $d[5], $d[6], json_encode($images, JSON_UNESCAPED_UNICODE), $i + 1, $isHit, $isNew, $isFeatured, $now, $now]);
-                                }
-
-                                // параметры для фильтра (свои у каждой группы разделов)
-                                $params = [
-                                        // [категория, название, код, тип, единица, варианты, порядок]
-                                        [1, 'Материал', 'material', 'list', '', ['Фанера', 'Полиротанг', 'Бамбук'], 1],
-                                        [1, 'Размер, см', 'size', 'number', 'см', null, 2],
-                                        [1, 'Нанесение логотипа', 'logo', 'bool', '', null, 3],
-                                        [1, 'Форма', 'shape', 'list', '', ['Квадрат', 'Прямоугольник', 'Круглая', 'Шестигранник'], 4],
-                                        [0, 'Назначение', 'purpose', 'list', '', ['Подарки', 'Интерьер', 'Корпоративные'], 5],
-                                ];
+                                // параметры — свои у каждого раздела верхнего уровня,
+                                // чтобы фильтр работал в любом разделе каталога
                                 $paramIds = [];
-                                foreach ($params as $d) {
-                                        $pdo->prepare("INSERT INTO {$p}params (category_id, name, code, type, unit, options, sort, in_filter, in_card, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,1,?,?)")
-                                                ->execute([$catIds[$d[0]] ?? 0, $d[1], $d[2], $d[3], $d[4], $d[5] ? json_encode($d[5], JSON_UNESCAPED_UNICODE) : null, $d[6], $now, $now]);
-                                        $paramIds[$d[2]] = (int)$pdo->lastInsertId();
-                                }
-
-                                // значения параметров у товаров
-                                $pp = [
-                                        ['yashchik-s-ruchkoy', ['material' => 'Фанера', 'size' => '30', 'logo' => '1', 'shape' => 'Прямоугольник', 'purpose' => 'Подарки']],
-                                        ['yashchik-dekorativnyy-reechnyy', ['material' => 'Фанера', 'size' => '40', 'logo' => '0', 'shape' => 'Прямоугольник', 'purpose' => 'Интерьер']],
-                                        ['korzina-pletenaya', ['material' => 'Бамбук', 'size' => '35', 'logo' => '0', 'shape' => 'Круглая', 'purpose' => 'Интерьер']],
-                                        ['kashpo-polirotang', ['material' => 'Полиротанг', 'size' => '30', 'logo' => '0', 'shape' => 'Круглая', 'purpose' => 'Интерьер']],
-                                        ['yashchik-podarochnyy-001', ['material' => 'Фанера', 'size' => '30', 'logo' => '1', 'shape' => 'Квадрат', 'purpose' => 'Подарки']],
-                                        ['yashchik-podarochnyy-gravirovka', ['material' => 'Фанера', 'size' => '25', 'logo' => '1', 'shape' => 'Квадрат', 'purpose' => 'Корпоративные']],
-                                        ['yashchik-na-magnitah', ['material' => 'Фанера', 'size' => '30', 'logo' => '1', 'shape' => 'Прямоугольник', 'purpose' => 'Подарки']],
-                                        ['yashchik-shestigrannyy', ['material' => 'Фанера', 'size' => '25', 'logo' => '0', 'shape' => 'Шестигранник', 'purpose' => 'Подарки']],
-                                        ['yashchik-dlya-vizitok', ['material' => 'Фанера', 'size' => '20', 'logo' => '1', 'shape' => 'Прямоугольник', 'purpose' => 'Корпоративные']],
-                                        ['yashchik-organayzer', ['material' => 'Фанера', 'size' => '40', 'logo' => '0', 'shape' => 'Прямоугольник', 'purpose' => 'Интерьер']],
-                                ];
-                                foreach ($pp as $row) {
-                                        $pid = (int)$pdo->query("SELECT id FROM {$p}products WHERE slug=" . $pdo->quote($row[0]))->fetchColumn();
-                                        if (!$pid) continue;
-                                        foreach ($row[1] as $code => $val) {
-                                                if (empty($paramIds[$code])) continue;
-                                                $pdo->prepare("INSERT INTO {$p}product_params (product_id, param_id, value) VALUES (?,?,?)")
-                                                        ->execute([$pid, $paramIds[$code], $val]);
+                                foreach (demo_categories() as $c) {
+                                        if ($c[2] !== '') continue; // только корневые
+                                        $cid = (int)$catIds[$c[0]];
+                                        foreach (demo_params() as $pr) {
+                                                [$code, $name, $type, $unit, $options, $psort] = $pr;
+                                                $pdo->prepare("INSERT INTO {$p}params (category_id, name, code, type, unit, options, sort, in_filter, in_card, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,1,?,?)")
+                                                        ->execute([$cid, $name, $code, $type, $unit, $options ? json_encode($options, JSON_UNESCAPED_UNICODE) : null, $psort, $now, $now]);
+                                                $paramIds[$c[0]][$code] = (int)$pdo->lastInsertId();
                                         }
                                 }
 
-                                // варианты: у первого ящика два цвета ленты
-                                $firstPid = (int)$pdo->query("SELECT id FROM {$p}products WHERE slug='yashchik-podarochnyy-001'")->fetchColumn();
+                                // товары
+                                $prodSort = [];
+                                foreach (demo_products() as $d) {
+                                        $cid = (int)($catIds[$d['cat']] ?? 0);
+                                        $img = is_file(ROOT . '/assets/demo/' . basename($d['image'])) ? $d['image'] : '';
+                                        $images = $img !== '' ? [$img] : [];
+                                        $prodSort[$d['cat']] = ($prodSort[$d['cat']] ?? 0) + 1;
+
+                                        $pdo->prepare("INSERT INTO {$p}products (category_id, title, slug, sku, price, short_description, description, images, is_active, sort, is_hit, is_new, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)")
+                                                ->execute([
+                                                        $cid, $d['title'], $d['slug'], $d['sku'], $d['price'], $d['short'], $d['desc'],
+                                                        json_encode($images, JSON_UNESCAPED_UNICODE), $prodSort[$d['cat']],
+                                                        $d['hit'] ? 1 : 0, $d['new'] ? 1 : 0, $d['featured'] ? 1 : 0,
+                                                        $now, $now,
+                                                ]);
+                                        $pid = (int)$pdo->lastInsertId();
+
+                                        // значения параметров: набор раздела, а для подразделов — набор родителя
+                                        $paramCat = $d['cat'];
+                                        if (!isset($paramIds[$paramCat])) {
+                                                foreach (demo_categories() as $c) {
+                                                        if ($c[0] === $d['cat']) { $paramCat = $c[2] !== '' ? $c[2] : $c[0]; break; }
+                                                }
+                                        }
+                                        foreach ($d['params'] as $code => $val) {
+                                                if (empty($paramIds[$paramCat][$code])) continue;
+                                                $pdo->prepare("INSERT INTO {$p}product_params (product_id, param_id, value) VALUES (?,?,?)")
+                                                        ->execute([$pid, $paramIds[$paramCat][$code], $val]);
+                                        }
+                                }
+
+                                // варианты: у ящика «Кэрри» две ленты
+                                $firstPid = (int)$pdo->query("SELECT id FROM {$p}products WHERE slug='yashchik-kerri'")->fetchColumn();
                                 if ($firstPid) {
                                         foreach ([['Лента бежевая', 'box-001.jpg', 1], ['Лента зелёная', 'box-007.jpg', 2]] as $v) {
                                                 // картинка варианта — тоже ссылка на поставку, без копий
