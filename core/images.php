@@ -148,6 +148,12 @@ function img_tag(?string $file, bool $thumb = false, string $alt = '', string $c
 	$base = pathinfo($file, PATHINFO_FILENAME);
 	$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 	$src = url('/' . $dir . $base . '.' . $ext);
+	// миниатюры может не быть (демо-картинки, старые загрузки, недоступная для записи папка th)
+	// — тогда показываем полное изображение, браузер уменьшит его сам
+	if ($thumb && !is_file(ROOT . '/' . $dir . $base . '.' . $ext) && !is_file(ROOT . '/' . $dir . $base . '.webp')) {
+		$dir = 'uploads/';
+		$src = url('/' . $dir . $base . '.' . $ext);
+	}
 	$cls = $class !== '' ? ' class="' . e($class) . '"' : '';
 	$s = '<picture>';
 	if (is_file(ROOT . '/' . $dir . $base . '.webp')) {

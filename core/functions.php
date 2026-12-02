@@ -39,6 +39,51 @@ function security_headers(): void {
 	header("Content-Security-Policy: object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
 }
 
+/**
+ * Записать фатальную ошибку в cache/last-error.log — на хостинге с выключенным
+ * display_errors это единственный способ узнать причину 500. Файл читается
+ * в админке на странице «Обновление».
+ */
+function fatal_log_register(): void {
+	static $done = false;
+	if ($done) return;
+	$done = true;
+	register_shutdown_function(function (): void {
+		$e = error_get_last();
+		if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+		$dir = ROOT . '/cache';
+		if (!is_dir($dir)) @mkdir($dir, 0755, true);
+		$line = date('Y-m-d H:i:s') . ' ' . ($_SERVER['REQUEST_URI'] ?? '?') . ' — '
+			. $e['message'] . ' in ' . str_replace('\\', '/', $e['file']) . ':' . $e['line'] . "\n";
+		@file_put_contents($dir . '/last-error.log', $line, FILE_APPEND | LOCK_EX);
+		// файл с ошибками не должен расти бесконечно
+		$f = $dir . '/last-error.log';
+		if (is_file($f) && filesize($f) > 256 * 1024) @file_put_contents($f, mb_substr((string)@file_get_contents($f), -128 * 1024));
+		// авторизованному администратору показываем причину прямо на экране:
+		// на хостинге без доступа к логам иначе 500 не диагностировать
+		if (!empty($_SESSION['admin_id']) && !headers_sent()) {
+			header('Content-Type: text/html; charset=utf-8', true, 500);
+			echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>OpenCat — ошибка</title>'
+				. '<style>body{font-family:system-ui,Arial,sans-serif;background:#f8fafc;padding:40px;color:#1e293b}'
+				. '.box{max-width:900px;background:#fff;border:1px solid #fecaca;border-radius:12px;padding:24px}'
+				. 'h1{color:#b91c1c;font-size:20px}pre{background:#fef2f2;padding:14px;border-radius:8px;white-space:pre-wrap;font-size:13px}'
+				. '.muted{color:#64748b;font-size:13px}</style></head><body><div class="box">'
+				. '<h1>Ошибка PHP на сервере</h1><pre>' . htmlspecialchars($e['message'], ENT_QUOTES, 'UTF-8') . "\n"
+				. htmlspecialchars(str_replace('\\', '/', $e['file']), ENT_QUOTES, 'UTF-8') . ':' . (int)$e['line'] . '</pre>'
+				. '<p class="muted">Скопируйте этот текст и отправьте разработчику. Запись также сохранена в cache/last-error.log.</p>'
+				. '<p><a href="index.php">← Назад в панель</a></p></div></body></html>';
+		}
+	});
+}
+
+/** Последние записи об ошибках (для страницы диагностики) */
+function fatal_log_tail(int $lines = 20): array {
+	$f = ROOT . '/cache/last-error.log';
+	if (!is_file($f)) return [];
+	$rows = array_values(array_filter(explode("\n", (string)@file_get_contents($f))));
+	return array_slice(array_reverse($rows), 0, $lines);
+}
+
 // ---------- Настройки ----------
 
 /**

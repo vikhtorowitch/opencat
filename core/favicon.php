@@ -31,8 +31,9 @@ function favicon_mime(string $path): string {
 function favicon_url(): string {
 	$p = favicon_path();
 	$v = favicon_version($p);
-	if (favicon_is_custom()) return url('/uploads/' . favicon_setting()) . '?v=' . $v;
-	return url('/assets/favicon-site.ico') . '?v=' . $v;
+	// адрес всегда от корня сайта: в админке base() указывает на /admin
+	if (favicon_is_custom()) return root_base() . '/uploads/' . favicon_setting() . '?v=' . $v;
+	return root_base() . '/assets/favicon-site.ico?v=' . $v;
 }
 
 /** Версия файла: время изменения + размер (меняется при любой замене) */
@@ -47,13 +48,13 @@ function favicon_version(string $path): string {
 function favicon_apple_url(): string {
 	if (!favicon_is_custom()) {
 		$p = ROOT . '/assets/logo-site-180.png';
-		return is_file($p) ? url('/assets/logo-site-180.png') . '?v=' . favicon_version($p) : '';
+		return is_file($p) ? root_base() . '/assets/logo-site-180.png?v=' . favicon_version($p) : '';
 	}
 	$f = favicon_setting();
 	$base = pathinfo($f, PATHINFO_FILENAME);
 	$apple = $base . '-180.png';
 	if (!is_file(ROOT . '/uploads/' . $apple)) return '';
-	return url('/uploads/' . $apple) . '?v=' . favicon_version(ROOT . '/uploads/' . $apple);
+	return root_base() . '/uploads/' . $apple . '?v=' . favicon_version(ROOT . '/uploads/' . $apple);
 }
 
 /** Удалить свою иконку (вернуться к дефолтной) */

@@ -31,6 +31,14 @@ $statusLabels = ['new' => 'Новый', 'process' => 'В обработке', 'd
 admin_layout_start('Дашборд', 'index');
 ?>
 
+<?php $fatalLog = function_exists('fatal_log_tail') ? fatal_log_tail(5) : []; ?>
+<?php if ($fatalLog): ?>
+<div class="flash flash-err">
+	<strong>Последние ошибки PHP на сервере</strong> (из <code>cache/last-error.log</code>):
+	<?php foreach ($fatalLog as $line): ?><div style="margin-top:6px;font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap"><?= e($line) ?></div><?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 <?php if (is_file(ROOT . '/install.php')): ?>
 <div class="flash flash-err"><strong>Безопасность:</strong> удалите файл install.php с сервера — установка завершена.</div>
 <?php endif; ?>
