@@ -76,7 +76,7 @@ function admin_guard(string $section, bool $json = false): void {
 }
 
 /** Краткое описание прав для списка */
-function admin_perms_label(?array $user): string {
+function admin_perms_label(?array $user = null): string {
 	$p = admin_perms($user);
 	if (in_array('*', $p, true)) return 'Полный доступ';
 	$names = admin_sections();
