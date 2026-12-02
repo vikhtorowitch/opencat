@@ -304,10 +304,10 @@ function render_callback(string $kind): void {
 
                         $to = setting('notify_email', setting('email'));
                         if ($to) {
-                                @mail($to, $marker . ' — ' . setting('site_name'),
+                                mail_send($to, $marker . ' — ' . setting('site_name'),
                                         "Заявка №$oid ($marker)\nИмя: $name\nТелефон: $phone"
                                         . ($email !== '' ? "\nE-mail: $email" : ''),
-                                        'From: no-reply@' . preg_replace('#^https?://#', '', site_url()));
+                                        ['reply_to' => $email, 'context' => 'заявка №' . $oid]);
                         }
                         $sent = true;
                 }
@@ -384,9 +384,9 @@ function render_contacts(): void {
                         q("INSERT INTO messages (name, contact, message, created_at) VALUES (?,?,?,?)", [$name, $contact, $msg, now()]);
                         $to = setting('notify_email', setting('email'));
                         if ($to) {
-                                @mail($to, 'Новое сообщение с сайта ' . setting('site_name'),
+                                mail_send($to, 'Новое сообщение с сайта ' . setting('site_name'),
                                         "Имя: $name\nКонтакт: $contact\n\n$msg",
-                                        'From: no-reply@' . preg_replace('#^https?://#', '', site_url()));
+                                        ['reply_to' => filter_var($contact, FILTER_VALIDATE_EMAIL) ? $contact : '', 'context' => 'форма контактов']);
                         }
                         flash('Спасибо! Ваше сообщение отправлено.');
                         redirect(url('/contacts'));
@@ -498,10 +498,10 @@ function cart_checkout(): void {
                                 . ($i['variant_name'] !== '' ? ' (' . $i['variant_name'] . ')' : '')
                                 . ' × ' . (int)$i['qty'] . ' = ' . money($i['sum']);
                 }
-                @mail($to, 'Новый заказ №' . $oid . ' с сайта ' . setting('site_name'),
+                mail_send($to, 'Новый заказ №' . $oid . ' с сайта ' . setting('site_name'),
                         "Заказ №$oid на сумму " . money($total) . "\n\n" . implode("\n", $lines)
                                 . "\n\nИмя: $name\nТелефон: $phone\nE-mail: $email\nКомментарий: $comment",
-                        'From: no-reply@' . preg_replace('#^https?://#', '', site_url()));
+                        ['reply_to' => $email, 'context' => 'заказ №' . $oid]);
         }
 
         cart_clear();

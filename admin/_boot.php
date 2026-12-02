@@ -21,6 +21,7 @@ require ROOT . '/core/update.php';
 require ROOT . '/core/images.php';
 require ROOT . '/core/variants.php';
 require ROOT . '/core/params.php';
+require ROOT . '/core/mail.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
 require __DIR__ . '/_perms.php';

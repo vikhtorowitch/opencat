@@ -248,6 +248,7 @@ if (is_post() && !$installed) {
                                 'app_version' => function_exists('app_version') ? app_version() : '',
                                 'app_updated_at' => date('Y-m-d H:i:s'),
                                 'theme' => 'boxes_black',
+                                'mail_transport' => 'mail', 'mail_from' => '', 'smtp_host' => '', 'smtp_port' => '587', 'smtp_user' => '', 'smtp_pass' => '', 'smtp_secure' => '',
                                 'head_code' => '', 'robots_extra' => '',
                         ];
                         $st = $pdo->prepare($values['driver'] === 'sqlite'

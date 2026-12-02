@@ -13,11 +13,30 @@ if (is_post()) {
 		redirect('settings.php');
 	}
 
+	// тестовое письмо: показывает реальную причину, если почта не уходит
+	if ($a === 'testmail') {
+		$to = trim((string)($_POST['test_to'] ?? ''));
+		if ($to === '') $to = setting('notify_email', setting('email'));
+		$res = mail_send($to, 'Проверка почты OpenCat',
+			"Это тестовое письмо с сайта " . setting('site_name') . ".\n"
+			. "Если вы его видите — уведомления о заказах и сообщениях будут приходить.\n\n"
+			. 'Время: ' . now(),
+			['context' => 'тест из админки']);
+		flash(
+			$res['ok']
+				? 'Письмо отправлено на ' . $to . ' (' . $res['transport'] . '). Проверьте «Спам».'
+				: 'Не удалось отправить: ' . $res['error'],
+			$res['ok'] ? 'ok' : 'err'
+		);
+		redirect('settings.php');
+	}
+
 	if ($a === 'save') {
 		// текстовые настройки
 		$keys = ['site_name', 'site_url', 'meta_title_tpl', 'meta_desc_default', 'home_title', 'home_text',
 			'phone', 'email', 'address', 'worktime', 'notify_email', 'head_code', 'robots_extra',
-			'currency', 'currency_code', 'per_page', 'cache_ttl'];
+			'currency', 'currency_code', 'per_page', 'cache_ttl',
+			'mail_transport', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from'];
 		foreach ($keys as $k) setting_save($k, trim($_POST[$k] ?? ''));
 
 		setting_save('cache_enabled', isset($_POST['cache_enabled']) ? '1' : '0');
@@ -103,6 +122,44 @@ admin_layout_start('Настройки сайта', 'settings');
 		</div>
 	</div>
 
+	<div class="panel">
+		<h2>Почта и уведомления</h2>
+		<label>Как отправлять письма
+			<select name="mail_transport">
+				<option value="mail" <?= setting('mail_transport', 'mail') !== 'smtp' ? 'selected' : '' ?>>Функцией mail() хостинга</option>
+				<option value="smtp" <?= setting('mail_transport') === 'smtp' ? 'selected' : '' ?>>Через SMTP-сервер (надёжнее)</option>
+			</select>
+		</label>
+		<p class="muted small" style="margin:4px 0 10px">Если письма не приходят, переключитесь на SMTP — многие хостинги отбивают mail() без настроенного sendmail.</p>
+		<div class="user-form">
+			<label>SMTP-сервер <input name="smtp_host" value="<?= e(setting('smtp_host')) ?>" placeholder="smtp.yandex.ru"></label>
+			<label>Порт <input type="number" name="smtp_port" value="<?= e(setting('smtp_port', '587')) ?>" placeholder="587"></label>
+			<label>Шифрование
+				<select name="smtp_secure">
+					<option value="" <?= setting('smtp_secure') === '' ? 'selected' : '' ?>>нет</option>
+					<option value="tls" <?= setting('smtp_secure') === 'tls' ? 'selected' : '' ?>>STARTTLS (587)</option>
+					<option value="ssl" <?= setting('smtp_secure') === 'ssl' ? 'selected' : '' ?>>SSL (465)</option>
+				</select>
+			</label>
+			<label>Логин <input name="smtp_user" value="<?= e(setting('smtp_user')) ?>" autocomplete="off"></label>
+			<label>Пароль <input type="password" name="smtp_pass" value="<?= e(setting('smtp_pass')) ?>" autocomplete="new-password"></label>
+			<label>Адрес отправителя <input name="mail_from" value="<?= e(setting('mail_from')) ?>" placeholder="no-reply@<?= e(mail_domain()) ?>"> <span class="muted">пусто — no-reply@домен сайта</span></label>
+		</div>
+
+		<h3 style="margin:18px 0 8px;font-size:14px">Проверка</h3>
+		<table class="checks">
+			<tbody>
+			<?php foreach (mail_diagnostics() as [$label, $value, $ok]): ?>
+			<tr>
+				<td><?= e($label) ?></td>
+				<td class="muted"><?= e($value) ?></td>
+				<td class="ta-r"><span class="<?= $ok ? 'check-ok' : 'check-bad' ?>"><?= $ok ? '✓' : '✕' ?></span></td>
+			</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+
 	<div class="dash-cols">
 		<div class="panel">
 			<h2>Кэш страниц (важно для слабого хостинга)</h2>
@@ -118,10 +175,9 @@ admin_layout_start('Настройки сайта', 'settings');
 		</div>
 	</div>
 
-		<div class="panel">
-			<h2>Вставки в код</h2>
-			<label>Код перед &lt;/head&gt; (Метрика, Analytics и т.п.) <textarea name="head_code" rows="4"><?= e(setting('head_code')) ?></textarea> <span class="muted">вставляется как есть — осторожно, ошибки здесь видны на всех страницах</span></label>
-		</div>
+	<div class="panel">
+		<h2>Вставки в код</h2>
+		<label>Код перед &lt;/head&gt; (Метрика, Analytics и т.п.) <textarea name="head_code" rows="4"><?= e(setting('head_code')) ?></textarea> <span class="muted">вставляется как есть — осторожно, ошибки здесь видны на всех страницах</span></label>
 	</div>
 
 	<div class="panel">
@@ -165,5 +221,26 @@ admin_layout_start('Настройки сайта', 'settings');
 
 	<button class="btn btn-pri" type="submit">Сохранить настройки</button>
 </form>
+
+<div class="panel">
+	<h2>Тестовое письмо</h2>
+	<p class="muted">Отправит письмо прямо сейчас и покажет результат. Настройки выше нужно сначала сохранить.</p>
+	<form method="post" action="settings.php?a=testmail" class="filter-bar">
+		<input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+		<label class="inline-label">Кому
+			<input name="test_to" value="<?= e(setting('notify_email', setting('email'))) ?>" placeholder="you@example.ru">
+		</label>
+		<button class="btn btn-pri" type="submit">Отправить тестовое письмо</button>
+	</form>
+	<?php $mailLog = mail_log_tail(8); ?>
+	<?php if ($mailLog): ?>
+	<h3 style="margin:14px 0 8px;font-size:14px">Журнал отправки</h3>
+	<div class="update-report">
+		<?php foreach ($mailLog as $line): ?><div><?= e($line) ?></div><?php endforeach; ?>
+	</div>
+	<?php else: ?>
+	<p class="muted small">Журнал пуст — писем ещё не отправляли.</p>
+	<?php endif; ?>
+</div>
 
 <?php admin_layout_end(); ?>
