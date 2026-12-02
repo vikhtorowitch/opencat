@@ -143,7 +143,11 @@ function mail_send_php(string $to, array $headers, string $body, array $opt): ar
 		$out['error'] = 'mail() вернула ошибку' . ($err ? ': ' . $err['message'] : ' (проверьте sendmail на хостинге)');
 		return $out;
 	}
+	// mail() вернула true — значит письмо передано локальному sendmail.
+	// Это НЕ гарантия доставки: очередь может отбить его позже (SPF/DKIM, лимиты,
+	// отсутствующий MX). Поэтому помечаем как «принято», а не «доставлено».
 	$out['ok'] = true;
+	$out['queued'] = true;
 	return $out;
 }
 
@@ -259,9 +263,13 @@ function mail_log(string $to, string $subject, array $res, array $opt = []): voi
 	$dir = ROOT . '/cache';
 	if (!is_dir($dir)) @mkdir($dir, 0755, true);
 	$f = $dir . '/mail.log';
+	// mail() лишь передаёт письмо sendmail — доставка не гарантирована
+	$status = !empty($res['ok'])
+		? (!empty($res['queued']) ? 'ПЕРЕДАНО sendmail (доставка не гарантирована)' : 'OK')
+		: 'ОШИБКА';
 	$line = date('Y-m-d H:i:s')
 		. ' | ' . ($res['transport'] ?? '?')
-		. ' | ' . ($res['ok'] ? 'OK' : 'ОШИБКА')
+		. ' | ' . $status
 		. ' | to=' . $to
 		. ' | ' . mb_substr(mail_header_safe($subject), 0, 120)
 		. (($opt['context'] ?? '') !== '' ? ' | ' . $opt['context'] : '')
@@ -271,6 +279,94 @@ function mail_log(string $to, string $subject, array $res, array $opt = []): voi
 	if (is_file($f) && filesize($f) > 200 * 1024) {
 		@file_put_contents($f, mb_substr((string)@file_get_contents($f), -100 * 1024));
 	}
+}
+
+/**
+ * Проверить SMTP-соединение по текущим настройкам: подключение, приветствие,
+ * EHLO, STARTTLS и авторизация. Письмо не отправляется.
+ * Возвращает ['ok' => bool, 'lines' => [...]].
+ */
+function mail_smtp_probe(): array {
+	$c = mail_conf();
+	$out = ['ok' => false, 'lines' => []];
+	if ($c['host'] === '') {
+		$out['lines'][] = 'Не задан SMTP-сервер — укажите его в настройках выше и сохраните.';
+		return $out;
+	}
+	if (!function_exists('stream_socket_client')) {
+		$out['lines'][] = 'На сервере нет stream_socket_client — SMTP недоступен, используйте mail().';
+		return $out;
+	}
+
+	$scheme = $c['secure'] === 'ssl' ? 'ssl://' : '';
+	$target = $scheme . $c['host'] . ':' . $c['port'];
+	$out['lines'][] = 'Подключаюсь к ' . $target . '…';
+
+	$ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+	$fp = @stream_socket_client($target, $errno, $errstr, $c['timeout'], STREAM_CLIENT_CONNECT, $ctx);
+	if (!$fp) {
+		$out['lines'][] = 'ОШИБКА: не удалось подключиться — ' . ($errstr !== '' ? $errstr : 'код ' . $errno)
+			. '. Проверьте хост/порт и что исходящие соединения не закрыты хостингом.';
+		return $out;
+	}
+	stream_set_timeout($fp, $c['timeout']);
+	[$code, $text] = smtp_read($fp);
+	$out['lines'][] = 'Сервер: ' . $text;
+	if ($code !== 220) {
+		$out['lines'][] = 'ОШИБКА: сервер не поприветствовал (код ' . $code . ').';
+		fclose($fp);
+		return $out;
+	}
+
+	$host = mail_domain();
+	$log = [];
+	[$ok, , $text] = smtp_cmd($fp, 'EHLO ' . $host, [250], $log);
+	$out['lines'][] = 'EHLO: ' . $text;
+	if (!$ok) {
+		$out['lines'][] = 'ОШИБКА: сервер отклонил EHLO.';
+		fclose($fp);
+		return $out;
+	}
+
+	if ($c['secure'] === 'tls') {
+		[$ok, , $text] = smtp_cmd($fp, 'STARTTLS', [220], $log);
+		$out['lines'][] = 'STARTTLS: ' . $text;
+		if (!$ok) {
+			$out['lines'][] = 'ОШИБКА: STARTTLS не поддержан. Попробуйте порт 465 с шифрованием SSL.';
+			fclose($fp);
+			return $out;
+		}
+		$crypto = @stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
+		if (!$crypto) {
+			$out['lines'][] = 'ОШИБКА: не удалось включить TLS.';
+			fclose($fp);
+			return $out;
+		}
+		[$ok, , $text] = smtp_cmd($fp, 'EHLO ' . $host, [250], $log);
+		$out['lines'][] = 'TLS включён, EHLO: ' . ($ok ? 'ок' : $text);
+		if (!$ok) { fclose($fp); return $out; }
+	}
+
+	if ($c['user'] !== '') {
+		[$ok, , $text] = smtp_cmd($fp, 'AUTH LOGIN', [334], $log);
+		if (!$ok) {
+			$out['lines'][] = 'ОШИБКА: сервер не принял AUTH LOGIN: ' . $text;
+			fclose($fp);
+			return $out;
+		}
+		smtp_cmd($fp, base64_encode($c['user']), [334], $log);
+		[$ok, , $text] = smtp_cmd($fp, base64_encode($c['pass']), [235], $log);
+		$out['lines'][] = $ok ? 'Авторизация: успешно' : 'ОШИБКА авторизации: ' . $text;
+		if (!$ok) { fclose($fp); return $out; }
+	} else {
+		$out['lines'][] = 'Авторизация не настроена (логин пуст) — сервер должен разрешать отправку без неё.';
+	}
+
+	@fwrite($fp, "QUIT\r\n");
+	@fclose($fp);
+	$out['lines'][] = 'Соединение и авторизация работают. Теперь отправьте тестовое письмо.';
+	$out['ok'] = true;
+	return $out;
 }
 
 /** Последние записи журнала почты (новые первыми) */

@@ -24,10 +24,19 @@ if (is_post()) {
 			['context' => 'тест из админки']);
 		flash(
 			$res['ok']
-				? 'Письмо отправлено на ' . $to . ' (' . $res['transport'] . '). Проверьте «Спам».'
+				? 'Письмо передано на отправку: ' . $to . ' (' . $res['transport'] . ').'
+					. (!empty($res['queued']) ? ' Важно: mail() лишь передаёт письмо серверу — проверьте «Спам» и, если письма нет, переключитесь на SMTP.' : ' Проверьте «Спам».')
 				: 'Не удалось отправить: ' . $res['error'],
 			$res['ok'] ? 'ok' : 'err'
 		);
+		redirect('settings.php');
+	}
+
+	// проверка SMTP-соединения без отправки письма
+	if ($a === 'smtpcheck') {
+		$probe = mail_smtp_probe();
+		$_SESSION['smtp_probe'] = $probe['lines'];
+		flash($probe['ok'] ? 'SMTP: соединение и авторизация работают' : 'SMTP: есть проблема, смотрите отчёт ниже', $probe['ok'] ? 'ok' : 'err');
 		redirect('settings.php');
 	}
 
@@ -131,6 +140,16 @@ admin_layout_start('Настройки сайта', 'settings');
 			</select>
 		</label>
 		<p class="muted small" style="margin:4px 0 10px">Если письма не приходят, переключитесь на SMTP — многие хостинги отбивают mail() без настроенного sendmail.</p>
+		<details class="muted small" style="margin:0 0 12px">
+			<summary style="cursor:pointer">Что проверить в ISPmanager, если письма не доходят</summary>
+			<ul style="margin:8px 0 0 18px;padding:0;line-height:1.6">
+				<li><strong>Почтовые ящики</strong> → у домена сайта должен быть ящик; его логин и пароль подходят для SMTP.</li>
+				<li><strong>SMTP</strong>: сервер <code>mail.<?= e(mail_domain()) ?></code> или <code><?= e(mail_domain()) ?></code>, порт <code>465</code> с «SSL» либо <code>587</code> с «STARTTLS».</li>
+				<li><strong>Почтовые домены</strong> → включить <strong>DKIM</strong> и проверить <strong>SPF</strong> (<code>v=spf1 a mx ip4:IP_СЕРВЕРА ~all</code>); без них письма уходят в спам или отбиваются.</li>
+				<li><strong>Лимиты</strong> → «Ограничения» / «Почта»: сколько писем в час разрешено домену.</li>
+				<li>Если отправляете на Gmail/Яндекс с нового IP — первые письма часто отбиваются; для проверки используйте ящик на своём домене.</li>
+			</ul>
+		</details>
 		<div class="user-form">
 			<label>SMTP-сервер <input name="smtp_host" value="<?= e(setting('smtp_host')) ?>" placeholder="smtp.yandex.ru"></label>
 			<label>Порт <input type="number" name="smtp_port" value="<?= e(setting('smtp_port', '587')) ?>" placeholder="587"></label>
@@ -232,6 +251,17 @@ admin_layout_start('Настройки сайта', 'settings');
 		</label>
 		<button class="btn btn-pri" type="submit">Отправить тестовое письмо</button>
 	</form>
+	<form method="post" action="settings.php?a=smtpcheck" class="filter-bar" style="margin-top:8px">
+		<input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+		<button class="btn" type="submit">Проверить SMTP-соединение</button>
+		<span class="muted small">проверяет только подключение и авторизацию, письмо не отправляет</span>
+	</form>
+	<?php $probe = $_SESSION['smtp_probe'] ?? null; unset($_SESSION['smtp_probe']); ?>
+	<?php if ($probe): ?>
+	<div class="update-report" style="margin-top:10px">
+		<?php foreach ($probe as $line): ?><div><?= e($line) ?></div><?php endforeach; ?>
+	</div>
+	<?php endif; ?>
 	<?php $mailLog = mail_log_tail(8); ?>
 	<?php if ($mailLog): ?>
 	<h3 style="margin:14px 0 8px;font-size:14px">Журнал отправки</h3>
