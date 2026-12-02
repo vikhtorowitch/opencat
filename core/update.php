@@ -74,6 +74,29 @@ function schema_migrations(): array {
 			ensure_column('users', 'perms', 'TEXT');
 			ensure_column('users', 'is_active', 'TINYINT DEFAULT 1');
 		},
+		7 => function (): void {
+			// исправление демо-данных: из-за ошибки в установщике разделы второго
+			// уровня оказались вложены в «Подарочные ящики», а подразделы подарков —
+			// в «Интерьерные ящики». Правим только если видна именно эта картина,
+			// чтобы не тронуть ручную сортировку.
+			try {
+				$gift = q1("SELECT id FROM categories WHERE slug=?", ['podarochnye-yashchiki']);
+				if (!$gift) return;
+				$gid = (int)$gift['id'];
+				$inter = q1("SELECT id, parent_id FROM categories WHERE slug=?", ['interernye-yashchiki']);
+				if (!$inter || (int)$inter['parent_id'] !== $gid) return; // уже исправлено вручную
+
+				foreach (['interernye-yashchiki', 'pletenye-korziny', 'kashpo-iz-polirolanga', 'izgotovlenie-na-zakaz'] as $slug) {
+					q("UPDATE categories SET parent_id=0 WHERE slug=? AND parent_id=?", [$slug, $gid]);
+				}
+				$iid = (int)$inter['id'];
+				foreach (['s-gravirovkoy', 's-lentoy'] as $slug) {
+					q("UPDATE categories SET parent_id=? WHERE slug=? AND parent_id=?", [$gid, $slug, $iid]);
+				}
+			} catch (Throwable $e) {
+				// таблицы категорий нет — исправлять нечего, версию схемы не блокируем
+			}
+		},
 	];
 }
 
