@@ -69,6 +69,11 @@ function schema_migrations(): array {
 			ensure_index('orders', 'orders_created', '(created_at)');
 			ensure_index('messages', 'messages_unread', '(is_read, created_at)');
 		},
+		6 => function (): void {
+			// права администраторов: список разделов или «*»; пусто = полный доступ
+			ensure_column('users', 'perms', 'TEXT');
+			ensure_column('users', 'is_active', 'TINYINT DEFAULT 1');
+		},
 	];
 }
 

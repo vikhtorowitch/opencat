@@ -18,7 +18,10 @@ if (is_post()) {
 		$err = 'Слишком много неудачных попыток. Попробуйте через несколько минут.';
 	} else {
 		$u = q1("SELECT * FROM users WHERE login=?", [trim($_POST['login'] ?? '')]);
-		if ($u && password_verify($_POST['pass'] ?? '', $u['pass_hash'])) {
+		if ($u && isset($u['is_active']) && !$u['is_active']) {
+			rate_state($rlKey, 900, true);
+			$err = 'Учётная запись отключена. Обратитесь к администратору.';
+		} elseif ($u && password_verify($_POST['pass'] ?? '', $u['pass_hash'])) {
 			session_regenerate_id(true);
 			$_SESSION['admin_id'] = (int)$u['id'];
 			unset($_SESSION['login_fails'], $_SESSION['login_lock']);

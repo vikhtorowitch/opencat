@@ -143,7 +143,7 @@
 			fd.append('where', where);
 
 			clearMarks();
-			fetch('catalog.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+			fetch('catalog.php', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
 				.then(function (r) { return r.json(); })
 				.then(function (d) {
 					if (d && d.ok) location.reload();

@@ -23,6 +23,7 @@ require ROOT . '/core/variants.php';
 require ROOT . '/core/params.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
+require __DIR__ . '/_perms.php';
 
 security_headers();
 $secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
@@ -67,11 +68,11 @@ function admin_layout_start(string $title, string $active = ''): void {
         $newMsgs = 0;
         $updateBadge = 0;
         try {
-                $newOrders = (int)qv("SELECT COUNT(*) FROM orders WHERE status='new'");
-                $newMsgs = (int)qv("SELECT COUNT(*) FROM messages WHERE is_read=0");
-                if (function_exists('update_needed') && update_needed()) $updateBadge = 1;
+                $newOrders = admin_can('orders') ? (int)qv("SELECT COUNT(*) FROM orders WHERE status='new'") : 0;
+                $newMsgs = admin_can('messages') ? (int)qv("SELECT COUNT(*) FROM messages WHERE is_read=0") : 0;
+                if (admin_can('update') && function_exists('update_needed') && update_needed()) $updateBadge = 1;
         } catch (Throwable $e) {}
-        $nav = [
+        $navAll = [
                 ['index.php', 'Дашборд', 'index', 0],
                 ['catalog.php', 'Каталог товаров', 'catalog', 0],
                 ['pages.php', 'Страницы', 'pages', 0],
@@ -83,7 +84,10 @@ function admin_layout_start(string $title, string $active = ''): void {
                 ['redirects.php', 'Редиректы', 'redirects', 0],
                 ['backup.php', 'Бэкап', 'backup', 0],
                 ['update.php', 'Обновление', 'update', $updateBadge],
+                ['users.php', 'Пользователи', 'users', 0],
         ];
+        // в меню — только разделы, которые этот администратор может открыть
+        $nav = array_values(array_filter($navAll, fn($n) => $n[2] === 'index' || admin_can($n[2])));
         ?><!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -109,6 +113,7 @@ function admin_layout_start(string $title, string $active = ''): void {
         <div class="admin-side-foot">
                 <a href="<?= e(site_root_url()) ?>" target="_blank">Открыть сайт &rarr;</a>
                 <a href="logout.php">Выйти (<?= e($ADMIN_USER['login'] ?? '') ?>)</a>
+                <span class="muted admin-role"><?= e(admin_perms_label()) ?></span>
         </div>
         <div class="admin-side-brand">
                 <a href="https://github.com/vikhtorowitch/opencat" target="_blank" rel="noopener" title="OpenCat — лёгкая CMS">

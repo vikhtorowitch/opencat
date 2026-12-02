@@ -210,6 +210,20 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .theme-card-meta code { font-size: 12px; }
 .theme-card-foot { margin-top: auto; padding-top: 4px; font-size: 13px; }
 
+/* ---------- Пользователи ---------- */
+.users-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.users-head h2 { margin: 0; }
+.users-perms { max-width: 360px; font-size: 13px; }
+.user-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px; }
+.user-form .check { grid-column: 1 / -1; }
+.perms-box { border: 1px solid var(--a-border); border-radius: 10px; padding: 14px 18px 10px; margin: 18px 0; }
+.perms-box legend { font-weight: 600; padding: 0 6px; font-size: 14px; }
+.perms-full { margin-bottom: 10px; }
+.perms-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 20px; margin: 8px 0 0 26px; }
+.perms-group-title { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--a-muted); margin: 8px 0 4px; }
+.admin-role { display: block; font-size: 12px; margin-top: 2px; }
+.admin-side .pill { background: var(--a-bg); }
+
 /* ---------- Обновление сайта ---------- */
 .ver-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .ver-card {
