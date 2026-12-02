@@ -36,11 +36,39 @@ function t(string $table): string {
 function sql_prefix(string $sql): string {
 	$p = db_prefix();
 	if ($p === '') return $sql;
-	static $names = null;
-	if ($names === null) {
-		$names = ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects', 'params', 'product_params'];
+	static $re = null;
+	if ($re === null) {
+		// все таблицы OpenCat; порядок — от длинных имён к коротким,
+		// чтобы product_params не перехватывался словом params
+		$names = ['product_variants', 'product_params', 'order_items', 'categories', 'redirects',
+			'messages', 'products', 'settings', 'orders', 'params', 'pages', 'users', 'news'];
+		$re = '/\b(' . implode('|', $names) . ')\b/';
 	}
-	return (string)preg_replace('/\b(' . implode('|', $names) . ')\b/', $p . '$1', $sql);
+
+	// строковые литералы ('...' и "...") не трогаем: иначе значение
+	// name='product_variants' превратилось бы в name='oc_product_variants'
+	$out = '';
+	$len = strlen($sql);
+	$i = 0;
+	while ($i < $len) {
+		$ch = $sql[$i];
+		if ($ch === "'" || $ch === '"') {
+			$j = $i + 1;
+			while ($j < $len) {
+				if ($sql[$j] === '\\') { $j += 2; continue; }
+				if ($sql[$j] === $ch) { $j++; break; }
+				$j++;
+			}
+			$out .= substr($sql, $i, $j - $i);
+			$i = $j;
+			continue;
+		}
+		$j = $i;
+		while ($j < $len && $sql[$j] !== "'" && $sql[$j] !== '"') $j++;
+		$out .= preg_replace($re, $p . '$1', substr($sql, $i, $j - $i));
+		$i = $j;
+	}
+	return $out;
 }
 
 function db(): PDO {

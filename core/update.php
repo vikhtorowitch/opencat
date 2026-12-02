@@ -97,6 +97,51 @@ function schema_migrations(): array {
 				// таблицы категорий нет — исправлять нечего, версию схемы не блокируем
 			}
 		},
+		8 => function (): void {
+			// Таблица вариантов могла не создаться под префиксом: sql_prefix()
+			// не знал про product_variants, поэтому на сайтах с префиксом (oc_)
+			// миграция 3 создавала «беспрефиксную» таблицу, а запросы после
+			// исправления ищут oc_product_variants. Создаём правильную таблицу
+			// и переносим данные из старой копии, если она есть.
+			try {
+				foreach (variants_schema() as $sql) {
+					try { db()->exec(sql_prefix($sql)); } catch (Throwable $e) { /* уже есть */ }
+				}
+
+				$prefix = db_prefix();
+				if ($prefix === '') return; // без префикса это одна и та же таблица
+
+				// есть ли «беспрефиксная» копия от старой ошибки?
+				if (db_driver() === 'sqlite') {
+					$hasOld = (int)qv("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='product_variants'");
+				} else {
+					$hasOld = (int)qv("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='product_variants'");
+				}
+				if (!$hasOld) return;
+
+				// в правильной таблице уже есть данные — ничего не копируем
+				if ((int)qv("SELECT COUNT(*) FROM {$prefix}product_variants") > 0) return;
+
+				$rows = db()->query("SELECT * FROM product_variants")->fetchAll();
+				if (!$rows) return;
+
+				$st = db()->prepare("INSERT INTO {$prefix}product_variants (product_id, name, image, sort, is_active, created_at, updated_at) VALUES (?,?,?,?,?,?,?)");
+				foreach ($rows as $r) {
+					$st->execute([
+						(int)($r['product_id'] ?? 0),
+						(string)($r['name'] ?? ''),
+						$r['image'] ?? null,
+						(int)($r['sort'] ?? 0),
+						isset($r['is_active']) ? (int)$r['is_active'] : 1,
+						$r['created_at'] ?? null,
+						$r['updated_at'] ?? null,
+					]);
+				}
+			} catch (Throwable $e) {
+				// не блокируем версию схемы: основная причина уже исправлена
+				// в списке таблиц sql_prefix()
+			}
+		},
 	];
 }
 

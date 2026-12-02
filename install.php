@@ -199,7 +199,7 @@ if (is_post() && !$installed) {
         if (!$errors) {
                 $existing = install_existing_tables($pdo, $values['driver']);
                 $ours = array_map(function ($n) use ($values) { return $values['prefix'] . $n; },
-                        ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects']);
+                        ['settings', 'users', 'categories', 'products', 'pages', 'news', 'orders', 'order_items', 'messages', 'redirects', 'params', 'product_params', 'product_variants']);
                 $foreign = array_values(array_diff($existing, $ours));
                 if ($foreign && empty($_POST['continue_ok'])) {
                         $show = array_slice($foreign, 0, 6);
