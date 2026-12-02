@@ -27,7 +27,7 @@ $out = $outDir . '/opencat-' . $version . '.zip';
 function release_skip(string $rel): bool
 {
 	$rel = str_replace('\\', '/', $rel);
-	foreach (['config.php', '.git', 'data', 'cache', 'backups', 'uploads', 'dist'] as $p) {
+	foreach (['config.php', '.git', '.opencode', 'data', 'cache', 'backups', 'uploads', 'dist'] as $p) {
 		if ($rel === $p || strpos($rel, $p . '/') === 0) return true;
 	}
 	if ($rel === 'assets/style.css' || $rel === 'assets/style.css.src') return true;
