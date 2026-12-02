@@ -28,6 +28,11 @@ require __DIR__ . '/_perms.php';
 
 security_headers();
 fatal_log_register();
+// Админка не должна кэшироваться: иначе браузер отдаёт форму со старым
+// CSRF-токеном, и сохранение падает с «форма устарела»
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 $secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $secureCookie]);
 session_start();

@@ -273,14 +273,54 @@ function csrf_token(): string {
 }
 
 function csrf_valid(string $t): bool {
-	return $t !== '' && hash_equals($_SESSION['csrf'] ?? '', $t);
+	if ($t === '') return false;
+	$cur = (string)($_SESSION['csrf'] ?? '');
+	// предыдущий токен принимаем: он мог остаться в форме, открытой до смены
+	// идентификатора сессии (вход, повторный вход в другой вкладке)
+	$prev = (string)($_SESSION['csrf_prev'] ?? '');
+	return ($cur !== '' && hash_equals($cur, $t)) || ($prev !== '' && hash_equals($prev, $t));
+}
+
+/** Запомнить текущий токен как «предыдущий» — вызывать перед сменой сессии */
+function csrf_rotate(): void {
+	if (!empty($_SESSION['csrf'])) $_SESSION['csrf_prev'] = $_SESSION['csrf'];
+	unset($_SESSION['csrf']);
 }
 
 function check_csrf(): void {
-	if (!csrf_valid($_POST['csrf'] ?? '')) {
-		http_response_code(400);
-		exit('Недействительный CSRF-токен. Вернитесь назад и обновите страницу.');
+	if (csrf_valid($_POST['csrf'] ?? '')) return;
+
+	// понятная причина вместо голого текста: чаще всего это устаревшая форма
+	// из кэша браузера или отсутствующая сессия (cookie не сохранились)
+	$hasSession = !empty($_SESSION['csrf']);
+	$hasToken = trim((string)($_POST['csrf'] ?? '')) !== '';
+	$reason = !$hasSession
+		? 'сессия не сохранилась (браузер не принял cookie или истекла)'
+		: (!$hasToken ? 'форма отправлена без токена' : 'токен в форме устарел');
+	if (function_exists('mail_log')) {
+		// не отдельный журнал: пишем в общий лог ошибок, чтобы было видно в админке
+		@file_put_contents(ROOT . '/cache/csrf.log',
+			date('Y-m-d H:i:s') . ' ' . ($_SERVER['REQUEST_URI'] ?? '?') . ' — ' . $reason
+			. ' | session=' . ($hasSession ? 'есть' : 'нет') . ' | token=' . ($hasToken ? 'есть' : 'нет') . "\n",
+			FILE_APPEND | LOCK_EX);
 	}
+
+	http_response_code(400);
+	header('Content-Type: text/html; charset=utf-8');
+	header('Cache-Control: no-store');
+	echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Форма устарела</title>'
+		. '<style>body{font-family:system-ui,Arial,sans-serif;background:#f8fafc;padding:40px;color:#1e293b}'
+		. '.box{max-width:560px;margin:0 auto;background:#fff;border:1px solid #fde68a;border-radius:12px;padding:26px}'
+		. 'h1{font-size:19px;margin:0 0 10px;color:#92400e}p{font-size:14px;line-height:1.55;margin:0 0 12px}'
+		. 'a.btn{display:inline-block;background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none}'
+		. '.muted{color:#64748b;font-size:12px}</style></head><body><div class="box">'
+		. '<h1>Форма устарела</h1>'
+		. '<p>Страница была открыта слишком давно или сохранена в кэше браузера. Обновите её и повторите действие.</p>'
+		. '<p><a class="btn" href="' . htmlspecialchars($_SERVER['REQUEST_URI'] ?? '/', ENT_QUOTES, 'UTF-8') . '">Обновить страницу</a></p>'
+		. '<p class="muted">Причина: ' . htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') . '. '
+		. 'Если повторяется — проверьте, что браузер принимает cookie сайта, и войдите заново.</p>'
+		. '</div></body></html>';
+	exit;
 }
 
 /**

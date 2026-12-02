@@ -13,8 +13,15 @@ $rlKey = 'login:' . $ip;
 $locked = rate_state($rlKey, 900) >= 10 || (int)($_SESSION['login_lock'] ?? 0) > time();
 
 if (is_post()) {
-	check_csrf();
-	if ($locked) {
+	// Вход: вместо глухой ошибки 400 объясняем причину прямо в форме.
+	// Чаще всего это форма из кэша браузера или несохранённая сессия.
+	if (!csrf_valid($_POST['csrf'] ?? '')) {
+		$sessionAlive = !empty($_SESSION['csrf']);
+		$err = $sessionAlive
+			? 'Форма устарела. Обновите страницу и войдите снова.'
+			: 'Браузер не сохранил сессию (cookie). Разрешите cookie для сайта и попробуйте снова.';
+		// не выходим: ниже форма отрисуется заново с новым токеном
+	} elseif ($locked) {
 		$err = 'Слишком много неудачных попыток. Попробуйте через несколько минут.';
 	} else {
 		$u = q1("SELECT * FROM users WHERE login=?", [trim($_POST['login'] ?? '')]);
@@ -22,6 +29,8 @@ if (is_post()) {
 			rate_state($rlKey, 900, true);
 			$err = 'Учётная запись отключена. Обратитесь к администратору.';
 		} elseif ($u && password_verify($_POST['pass'] ?? '', $u['pass_hash'])) {
+			// старый токен принимаем ещё раз: форма могла быть открыта до входа
+			csrf_rotate();
 			session_regenerate_id(true);
 			$_SESSION['admin_id'] = (int)$u['id'];
 			unset($_SESSION['login_fails'], $_SESSION['login_lock']);
