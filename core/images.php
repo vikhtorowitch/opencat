@@ -155,15 +155,18 @@ function img_is_asset(?string $file): bool {
 function img_tag(?string $file, bool $thumb = false, string $alt = '', string $class = ''): string {
 	if (!$file) return '';
 	$cls = $class !== '' ? ' class="' . e($class) . '"' : '';
+	// путь всегда от корня сайта: в админке base() указывает на /admin,
+	// и картинки искались бы в /admin/uploads/...
+	$root = root_base();
 
 	// картинка из поставки: без копий и без миниатюр
 	if (img_is_asset($file)) {
 		$s = '<picture>';
 		$webp = preg_replace('/\.[a-z0-9]+$/i', '.webp', $file);
 		if (is_file(ROOT . '/' . $webp)) {
-			$s .= '<source type="image/webp" srcset="' . e(url('/' . $webp)) . '">';
+			$s .= '<source type="image/webp" srcset="' . e($root . '/' . $webp) . '">';
 		}
-		$s .= '<img src="' . e(url('/' . $file)) . '" alt="' . e($alt) . '" loading="lazy" decoding="async"' . $cls . '></picture>';
+		$s .= '<img src="' . e($root . '/' . $file) . '" alt="' . e($alt) . '" loading="lazy" decoding="async"' . $cls . '></picture>';
 		return $s;
 	}
 
@@ -171,16 +174,16 @@ function img_tag(?string $file, bool $thumb = false, string $alt = '', string $c
 	$dir = $thumb ? 'uploads/th/' : 'uploads/';
 	$base = pathinfo($file, PATHINFO_FILENAME);
 	$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-	$src = url('/' . $dir . $base . '.' . $ext);
+	$src = $root . '/' . $dir . $base . '.' . $ext;
 	// миниатюры может не быть (старые загрузки, недоступная для записи папка th)
 	// — тогда показываем полное изображение, браузер уменьшит его сам
 	if ($thumb && !is_file(ROOT . '/' . $dir . $base . '.' . $ext) && !is_file(ROOT . '/' . $dir . $base . '.webp')) {
 		$dir = 'uploads/';
-		$src = url('/' . $dir . $base . '.' . $ext);
+		$src = $root . '/' . $dir . $base . '.' . $ext;
 	}
 	$s = '<picture>';
 	if (is_file(ROOT . '/' . $dir . $base . '.webp')) {
-		$s .= '<source type="image/webp" srcset="' . e(url('/' . $dir . $base . '.webp')) . '">';
+		$s .= '<source type="image/webp" srcset="' . e($root . '/' . $dir . $base . '.webp') . '">';
 	}
 	$s .= '<img src="' . e($src) . '" alt="' . e($alt) . '" loading="lazy" decoding="async"' . $cls . '></picture>';
 	return $s;

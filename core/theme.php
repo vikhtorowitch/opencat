@@ -116,14 +116,16 @@ function theme_path(string $file): string {
  *  сервере — без зависимости от mod_rewrite. Если assets недоступен на запись,
  *  используется uploads/theme.css; последний откат — виртуальный /theme.css. */
 function theme_css_url(): string {
+	// путь от корня сайта: в админке url() дал бы /admin/assets/style.css
+	$root = root_base();
 	$f = theme_css_publish();
 	if ($f !== null) {
 		// версия = набор + время + размер: смена набора или правка CSS дают новый адрес
 		$v = substr(md5(theme_name() . ':' . (int)@filemtime($f) . ':' . (int)@filesize($f)), 0, 10);
-		return url(theme_css_rel($f)) . '?v=' . $v;
+		return $root . theme_css_rel($f) . '?v=' . $v;
 	}
 	$src = theme_path('style.css');
-	return url('/theme.css') . '?v=' . (is_file($src) ? (int)@filemtime($src) : 1);
+	return $root . '/theme.css?v=' . (is_file($src) ? (int)@filemtime($src) : 1);
 }
 
 /** Куда можно положить CSS темы (по приоритету) */

@@ -147,13 +147,20 @@ function base(): string {
 	return $b;
 }
 
-/** Корень сайта относительно домена (безопасно и для админки) */
+/** Корень сайта относительно домена (безопасно и для админки, и для подкаталога) */
 function root_base(): string {
 	static $r = null;
 	if ($r === null) {
-		$sn = $_SERVER['SCRIPT_NAME'] ?? '/';
-		$d = str_replace('\\', '/', dirname(dirname($sn)));
-		$r = rtrim($d, '/');
+		$sn = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
+		$dir = rtrim(str_replace('\\', '/', dirname($sn)), '/');
+		if ($dir === '.') $dir = '';
+		// скрипт админки лежит в ROOT/admin — поднимаемся на уровень выше.
+		// Проверяем по файловой системе, чтобы сайт, установленный в папку «admin», не пострадал.
+		if (basename($dir) === 'admin' && is_file(ROOT . '/admin/' . basename($sn))) {
+			$dir = rtrim(str_replace('\\', '/', dirname($dir)), '/');
+			if ($dir === '.') $dir = '';
+		}
+		$r = $dir;
 	}
 	return $r;
 }
