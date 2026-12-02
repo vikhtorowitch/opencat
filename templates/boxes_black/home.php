@@ -61,7 +61,7 @@
 				<div class="card-title"><?= e($p['title']) ?></div>
 				<?php if (!empty($p['sku'])): ?><div class="card-sku">Арт. <?= e($p['sku']) ?></div><?php endif; ?>
 				<?php if (!empty($p['short_description'])): ?><div class="card-desc"><?= e(excerpt($p['short_description'], 40)) ?></div><?php endif; ?>
-				<div class="price"><?= money($p['price']) ?></div>
+				<div class="price"><?= price_text($p['price']) ?></div>
 				<span class="btn btn-sm btn-ghost">Подробнее &rarr;</span>
 			</div>
 		</a>

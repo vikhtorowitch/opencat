@@ -152,6 +152,11 @@ function schema_migrations(): array {
 			// товары от более старых поколений демо (электроника, первые ящики).
 			demo_replace_catalog();
 		},
+		11 => function (): void {
+			// Каталог из данных производителя: удаляем прежние демо-товары
+			// и добавляем 57 позиций с реальными фото и описаниями.
+			demo_replace_catalog();
+		},
 	];
 }
 
@@ -268,6 +273,28 @@ function demo_replace_catalog(): array {
 
 	// ---------- 5. убрать осиротевшие копии демо-картинок из uploads ----------
 	demo_cleanup_files();
+
+	// ---------- 6. убрать разделы демо, которых больше нет в каталоге ----------
+	// Например «Кашпо из полиротанга»: в новом каталоге таких товаров нет.
+	// Удаляем только пустые разделы (без товаров и подразделов).
+	try {
+		$current = array_column(demo_categories(), 0);
+		$obsolete = ['kashpo-iz-polirolanga', 'kashpo-iz-polirolanga'];
+		foreach (array_unique($obsolete) as $slug) {
+			if (in_array($slug, $current, true)) continue;
+			$row = q1("SELECT id FROM categories WHERE slug=?", [$slug]);
+			if (!$row) continue;
+			$cid = (int)$row['id'];
+			$hasProducts = (int)qv("SELECT COUNT(*) FROM products WHERE category_id=?", [$cid]);
+			$hasChildren = (int)qv("SELECT COUNT(*) FROM categories WHERE parent_id=?", [$cid]);
+			if ($hasProducts > 0 || $hasChildren > 0) continue;
+			q("DELETE FROM product_params WHERE param_id IN (SELECT id FROM params WHERE category_id=?)", [$cid]);
+			q("DELETE FROM params WHERE category_id=?", [$cid]);
+			q("DELETE FROM categories WHERE id=?", [$cid]);
+		}
+	} catch (Throwable $e) {
+		// удаление раздела не критично
+	}
 
 	return $res;
 }

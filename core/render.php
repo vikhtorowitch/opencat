@@ -232,14 +232,17 @@ function render_product(array $p): void {
                 '@type' => 'Product',
                 'name' => $p['title'],
                 'description' => excerpt($p['description'] ?: $p['short_description'], 300),
-                'offers' => [
+        ];
+        // цена не задана — не отдаём offers, иначе в разметке появится price 0
+        if ((float)$p['price'] > 0) {
+                $ld['offers'] = [
                         '@type' => 'Offer',
                         'price' => number_format((float)$p['price'], 2, '.', ''),
                         'priceCurrency' => currency_code(),
                         'availability' => 'https://schema.org/InStock',
                         'url' => canonical_url($path),
-                ],
-        ];
+                ];
+        }
         $ldImages = array_values(array_filter(array_map('img_abs', array_merge($imgs, variant_images((int)$p['id'])))));
         if ($ldImages) $ld['image'] = $ldImages;
         if (!empty($p['sku'])) $ld['sku'] = $p['sku'];

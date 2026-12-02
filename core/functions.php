@@ -640,6 +640,14 @@ function money($n): string {
 	return number_format($n, $d, '.', ' ') . ' ' . setting('currency', '₽');
 }
 
+/**
+ * Цена для витрины: если цена не задана (0), возвращает пустую строку.
+ * Демо-каталог идёт без цен — их указывает владелец сайта.
+ */
+function price_text($n): string {
+	return (float)$n > 0 ? money($n) : '';
+}
+
 function currency_code(): string {
 	return setting('currency_code', 'RUB');
 }

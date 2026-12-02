@@ -46,7 +46,7 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 		</div>
 		<?php endif; ?>
 		<?php if ($p['sku']): ?><div class="sku muted">Артикул: <?= e($p['sku']) ?></div><?php endif; ?>
-		<div class="price product-price"><?= money($p['price']) ?></div>
+		<div class="price product-price"><?= price_text($p['price']) ?></div>
 
 		<?php if ($p['short_description']): ?>
 		<div class="product-short"><?= nl2br(e($p['short_description'])) ?></div>
@@ -110,7 +110,7 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 			<div class="card-img"><?= img_tag(json_first($r['images']), true, $r['title']) ?></div>
 			<div class="card-body">
 				<div class="card-title"><?= e($r['title']) ?></div>
-				<div class="price"><?= money($r['price']) ?></div>
+				<div class="price"><?= price_text($r['price']) ?></div>
 			</div>
 		</a>
 		<?php endforeach; ?>

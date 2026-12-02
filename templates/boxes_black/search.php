@@ -14,7 +14,7 @@
                         <div class="card-img"><?= img_tag(json_first($p['images']), true, $p['title']) ?></div>
                         <div class="card-body">
                                 <div class="card-title"><?= e($p['title']) ?></div>
-                                <div class="price"><?= money($p['price']) ?></div>
+                                <div class="price"><?= price_text($p['price']) ?></div>
                         </div>
                 </a>
                 <?php endforeach; ?>
