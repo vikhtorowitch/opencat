@@ -33,7 +33,7 @@ foreach ($reqs as $ok) { if (!$ok) $reqsOk = false; }
 // ---------- Директории и защита ----------
 function install_dirs(): array {
         $out = [];
-        foreach (['data', 'cache/pages', 'uploads/th', 'backups', 'backups/templates'] as $d) {
+        foreach (['data', 'cache/pages', 'uploads/th', 'backups', 'backups/templates', 'assets'] as $d) {
                 $p = ROOT . '/' . $d;
                 if (!is_dir($p)) @mkdir($p, 0755, true);
                 $out[$d] = is_dir($p) && is_writable($p);
@@ -395,7 +395,7 @@ if (is_post() && !$installed) {
                         cache_clear();
                         @unlink(ROOT . '/cache/settings.php');
                         // сразу кладём CSS активного набора реальным файлом
-                        if (function_exists('theme_css_publish')) theme_css_publish(true);
+                        $cssPublished = function_exists('theme_css_publish') ? theme_css_publish(true) : null;
                 } catch (Throwable $ex) {
                         $errors[] = 'Ошибка при установке: ' . $ex->getMessage();
                         @unlink(ROOT . '/config.php');
@@ -406,13 +406,17 @@ if (is_post() && !$installed) {
                 // страница «успешно»
                 ?>
                 <!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>OpenCat — установка завершена</title>
-                <style>body{font-family:system-ui,Arial,sans-serif;background:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.box{background:#fff;border-radius:12px;padding:34px;max-width:520px;box-shadow:0 6px 24px rgba(0,0,0,.08)}h1{color:#047857;font-size:22px}a.btn{display:inline-block;background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;margin-right:10px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px}</style>
+                <style>body{font-family:system-ui,Arial,sans-serif;background:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.box{background:#fff;border-radius:12px;padding:34px;max-width:520px;box-shadow:0 6px 24px rgba(0,0,0,.08)}h1{color:#047857;font-size:22px}a.btn{display:inline-block;background:#1d4ed8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;margin-right:10px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px}.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:12px 14px;font-size:14px;margin:0 0 16px}</style>
                 </head><body><div class="box">
                 <h1>Сайт установлен!</h1>
                 <p>Демо-разделы, товары, страницы и новости созданы — замените их своим контентом.</p>
                 <?php if ($values['prefix'] !== ''): ?><p>Префикс таблиц: <code><?= e($values['prefix']) ?></code> — он записан в <code>config.php</code>.</p><?php endif; ?>
                 <p><a class="btn" href="<?= e(str_replace('/install.php', '/', $_SERVER['SCRIPT_NAME'] ?: '/')) ?>">Открыть сайт</a>
                 <a class="btn" href="admin/login.php">Панель управления</a></p>
+                <?php if (!isset($cssPublished) || $cssPublished === null): ?>
+                <div class="warn"><strong>Сайт пока без оформления:</strong> PHP не смог записать <code>assets/style.css</code>.
+                Дайте права на запись на папки <code>assets</code> и <code>uploads</code> (chmod 755 или 775) и просто откройте сайт ещё раз — CSS создастся автоматически.</div>
+                <?php endif; ?>
                 <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 16px;margin-top:16px">
                 <strong>Важно для безопасности:</strong> удалите файл <code>install.php</code> с сервера. Логин: <code><?= e($values['admin_login']) ?></code>, пароль — тот, что вы указали при установке.
                 </div>
@@ -473,7 +477,7 @@ button{background:#1d4ed8;color:#fff;border:0;padding:12px 24px;border-radius:8p
                 <?php endforeach; ?>
         </table>
         <?php if (in_array(false, $dirs, true)): ?>
-        <p class="muted">Выполните на сервере: <code>chmod 755 data cache uploads backups</code> (или 775, в зависимости от хостинга) и обновите страницу.</p>
+        <p class="muted">Выполните на сервере: <code>chmod 755 data cache uploads backups assets</code> (или 775, в зависимости от хостинга) и обновите страницу.</p>
         <?php endif; ?>
 
         <?php if (!$reqsOk): ?>

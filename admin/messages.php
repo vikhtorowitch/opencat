@@ -26,7 +26,7 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $per = 30;
 $total = (int)qv("SELECT COUNT(*) FROM messages");
 $offset = ($page - 1) * $per;
-$rows = q("SELECT * FROM messages ORDER BY is_read, id DESC LIMIT $per OFFSET $offset");
+$rows = q("SELECT * FROM messages ORDER BY is_read, id DESC LIMIT $per OFFSET $offset")->fetchAll();
 admin_layout_start('Сообщения с сайта', 'messages');
 ?>
 <div class="panel">

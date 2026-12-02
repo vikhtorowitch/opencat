@@ -52,7 +52,7 @@ admin_layout_start('Заказы', 'orders');
 if ($a === 'view' && $id):
 	$o = q1("SELECT * FROM orders WHERE id=?", [$id]);
 	if (!$o): ?><p>Заказ не найден. <a href="orders.php">К списку</a></p><?php admin_layout_end(); return; endif;
-	$items = q("SELECT * FROM order_items WHERE order_id=? ORDER BY id", [$id]);
+	$items = q("SELECT * FROM order_items WHERE order_id=? ORDER BY id", [$id])->fetchAll();
 ?>
 <div class="panel">
 	<h2>Заказ №<?= (int)$o['id'] ?> от <?= e(substr((string)$o['created_at'], 0, 16)) ?></h2>
@@ -110,7 +110,7 @@ if ($a === 'view' && $id):
 	if (isset($statusLabels[$fs])) { $where = ' WHERE status=?'; $params = [$fs]; }
 	$total = (int)qv("SELECT COUNT(*) FROM orders" . $where, $params);
 	$offset = ($page - 1) * $per;
-	$rows = q("SELECT * FROM orders" . $where . " ORDER BY id DESC LIMIT $per OFFSET $offset", $params);
+	$rows = q("SELECT * FROM orders" . $where . " ORDER BY id DESC LIMIT $per OFFSET $offset", $params)->fetchAll();
 ?>
 <div class="filter-bar">
 	<select onchange="if(this.value)location='orders.php?fs='+this.value;else location='orders.php'">

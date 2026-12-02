@@ -559,7 +559,7 @@ else:
 	$wSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 	$total = (int)qv("SELECT COUNT(*) FROM products" . $wSql, $params);
 	$offset = ($page - 1) * $per;
-	$rows = q("SELECT * FROM products" . $wSql . " ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $params);
+	$rows = q("SELECT * FROM products" . $wSql . " ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $params)->fetchAll();
 ?>
 <div class="panel">
 	<div class="cat-head">

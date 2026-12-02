@@ -33,7 +33,7 @@ if (is_post()) {
 	}
 }
 
-$rows = q("SELECT * FROM redirects ORDER BY id DESC");
+$rows = q("SELECT * FROM redirects ORDER BY id DESC")->fetchAll();
 admin_layout_start('Редиректы', 'redirects');
 ?>
 <p class="muted">Редирект нужен, когда адрес страницы изменился: старый адрес будет перенаправлять посетителя и поисковик на новый. Указывайте путь без домена, например <code>/staryi-tovar</code>.</p>

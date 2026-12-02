@@ -122,8 +122,8 @@ function render_home(): void {
                 if (setting('address') !== '') $org['address'] = ['@type' => 'PostalAddress', 'streetAddress' => setting('address')];
                 ctx_jsonld($org);
         }
-        $featured = q("SELECT * FROM products WHERE is_active=1 AND is_featured=1 ORDER BY sort, id DESC LIMIT 8");
-        if (!$featured) $featured = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT 8");
+        $featured = q("SELECT * FROM products WHERE is_active=1 AND is_featured=1 ORDER BY sort, id DESC LIMIT 8")->fetchAll();
+        if (!$featured) $featured = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT 8")->fetchAll();
 
         $roots = [];
         foreach (categories_tree()['root'] as $id) $roots[] = cat_by($id);
@@ -138,7 +138,7 @@ function render_catalog_root(): void {
         $bc = breadcrumbs([['title' => 'Каталог']]);
         $per = max(1, (int)setting('per_page', '12'));
         $total = (int)qv("SELECT COUNT(*) FROM products WHERE is_active=1");
-        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT $per");
+        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT $per")->fetchAll();
         view('category', ['cat' => null, 'subs' => $subs, 'products' => $products, 'total' => $total, 'page' => 1, 'per' => $per, 'path' => '/catalog', 'bc' => $bc]);
 }
 
@@ -185,7 +185,7 @@ function render_category(array $cat): void {
         $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
         if ($page > 1 && $page > $totalPages) { render_404(); return; }
         $offset = ($page - 1) * $per;
-        $products = q("SELECT * FROM products WHERE $where ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $bind);
+        $products = q("SELECT * FROM products WHERE $where ORDER BY sort, id DESC LIMIT $per OFFSET $offset", $bind)->fetchAll();
 
         view('category', [
                 'cat' => $cat, 'subs' => $subs, 'products' => $products, 'total' => $total,
@@ -257,7 +257,7 @@ function render_product(array $p): void {
                 $ph = implode(',', array_fill(0, count($ids), '?'));
                 $params = $ids;
                 $params[] = (int)$p['id'];
-                $related = q("SELECT * FROM products WHERE is_active=1 AND category_id IN ($ph) AND id<>? ORDER BY id DESC LIMIT 4", $params);
+                $related = q("SELECT * FROM products WHERE is_active=1 AND category_id IN ($ph) AND id<>? ORDER BY id DESC LIMIT 4", $params)->fetchAll();
         }
 
         view('product', [
@@ -337,7 +337,7 @@ function render_news_list(): void {
         $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
         if ($page > 1 && $page > $totalPages) { render_404(); return; }
         $offset = ($page - 1) * $per;
-        $items = q("SELECT * FROM news WHERE is_active=1 ORDER BY published_at DESC, id DESC LIMIT $per OFFSET $offset");
+        $items = q("SELECT * FROM news WHERE is_active=1 ORDER BY published_at DESC, id DESC LIMIT $per OFFSET $offset")->fetchAll();
         ctx(title_of('Новости'), '', '/news' . ($page > 1 ? '?page=' . $page : ''));
         view('news', ['items' => $items, 'page' => $page, 'per' => $per, 'total' => $total]);
 }

@@ -153,7 +153,7 @@ if ($a === 'edit'):
 </div>
 
 <?php else:
-	$rows = q("SELECT * FROM users ORDER BY id");
+	$rows = q("SELECT * FROM users ORDER BY id")->fetchAll();
 	admin_layout_start('Пользователи', 'users');
 ?>
 <p class="muted">Каждый администратор входит в панель под своим логином и видит только разрешённые разделы. Управлять пользователями может только администратор с полным доступом.</p>

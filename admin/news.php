@@ -76,7 +76,7 @@ if ($a === 'edit'):
 </div>
 
 <?php else:
-	$rows = q("SELECT * FROM news ORDER BY published_at DESC, id DESC");
+	$rows = q("SELECT * FROM news ORDER BY published_at DESC, id DESC")->fetchAll();
 ?>
 <p><a class="btn btn-pri" href="news.php?a=edit">+ Добавить новость</a></p>
 <div class="panel">

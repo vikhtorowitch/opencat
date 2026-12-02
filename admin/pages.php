@@ -74,7 +74,7 @@ if ($a === 'edit'):
 </div>
 
 <?php else:
-	$rows = q("SELECT * FROM pages ORDER BY sort, id");
+	$rows = q("SELECT * FROM pages ORDER BY sort, id")->fetchAll();
 ?>
 <p><a class="btn btn-pri" href="pages.php?a=edit">+ Добавить страницу</a></p>
 <div class="panel">
