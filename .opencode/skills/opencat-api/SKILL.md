@@ -1,104 +1,104 @@
 ---
 name: OpenCat API
-description: Управлять контентом сайта на OpenCat через HTTP API — товары, разделы, страницы, новости, настройки, загрузка и удаление изображений. Использовать, когда нужно добавить/изменить/удалить контент на сайте OpenCat, загрузить фото товара, поменять настройки или написать скрипт/агента для этих задач.
+description: Manage content on an OpenCat site over HTTP API — products, categories, pages, news, settings, uploading and deleting images. Use when you need to add, edit or remove content on an OpenCat site, upload product photos, change site settings, or write a script or agent that does these tasks.
 ---
 
 # OpenCat API
 
-API даёт внешнее управление сайтом на OpenCat: каталог, страницы, новости,
-настройки и изображения. Работает по HTTP, ответы в JSON.
+The API gives external control over an OpenCat site: catalog, pages, news,
+settings and images. It works over HTTP and answers in JSON.
 
-## Перед началом
+## Before you start
 
-1. Уточните адрес сайта (`site_url`) — он же база API: `<сайт>/api`.
-2. Убедитесь, что есть токен. Токен создаётся только в админке:
-   **«API для агентов»** → «Новый токен» → выбрать права.
-   Сам ключ показывается один раз при создании.
-3. Никогда не просите пароль администратора и не пытайтесь обойти токен.
+1. Confirm the site address (`site_url`) — it is also the API base: `<site>/api`.
+2. Make sure you have a token. Tokens are created only in the admin panel:
+   **"API для агентов"** (API for agents) → "Новый токен" → pick scopes.
+   The key itself is shown once, right after creation.
+3. Never ask for the admin password and never try to bypass the token.
 
-Если токена нет, попросите владельца сайта создать его с минимально нужными правами
-и передать ключ. Не предлагайте «отключить проверку».
+If there is no token, ask the site owner to create one with the minimum
+required scopes and pass you the key. Do not suggest "disabling the check".
 
-## Права токена
+## Token scopes
 
-| Право | Что разрешает |
+| Scope | Grants |
 |---|---|
-| `read` | чтение каталога, страниц, новостей |
-| `write` | создание, изменение, удаление контента |
-| `media` | загрузка и удаление изображений |
-| `settings` | чтение и изменение настроек сайта |
-| `admin` | заказы и сообщения (персональные данные) |
+| `read` | reading catalog, pages, news |
+| `write` | creating, updating, deleting content |
+| `media` | uploading and deleting images |
+| `settings` | reading and changing site settings |
+| `admin` | orders and messages (personal data) |
 
-Для типовой работы с товарами достаточно `read` + `write` + `media`.
+Typical product work needs `read` + `write` + `media`.
 
-## Запросы
+## Requests
 
 ```bash
-# заголовок авторизации (второй вариант — X-API-Key: <токен>)
+# auth header (alternative: X-API-Key: <token>)
 curl -H "Authorization: Bearer $TOKEN" https://site.ru/api/ping
 
-# тело — JSON
+# JSON body
 curl -X POST https://site.ru/api/products \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"Ящик 20×20","category_id":1,"price":450}'
+  -d '{"title":"Box 20×20","category_id":1,"price":450}'
 ```
 
-- `GET /api` — список всех методов, отдаётся **без токена**. Начните с него,
-  если сомневаетесь в доступных полях.
-- Ответ успеха: `{"ok":true, ...}`. Ошибка: `{"ok":false,"error":"..."}`.
-- Коды: `401` нет/неверный токен, `403` не хватает права, `404` не найдено,
-  `405` метод не поддерживается, `409` конфликт (например, раздел не пуст),
-  `429` превышен лимит (600 запросов в минуту на токен).
+- `GET /api` — the list of all methods, served **without a token**. Start here
+  when unsure which fields exist.
+- Success: `{"ok":true, ...}`. Error: `{"ok":false,"error":"..."}`.
+- Codes: `401` missing/bad token, `403` scope not allowed, `404` not found,
+  `405` method not supported, `409` conflict (e.g. category not empty),
+  `429` rate limit (600 requests per minute per token).
 
-## Основные методы
+## Endpoints
 
-| Метод | Что делает |
+| Method | Purpose |
 |---|---|
-| `GET /api/products?category_id=&q=&page=&per=` | список товаров |
-| `GET /api/products/{id}` | товар с характеристиками |
-| `POST /api/products` | создать товар |
-| `PATCH /api/products/{id}` | изменить товар |
-| `DELETE /api/products/{id}` | удалить товар |
-| `GET /api/categories` | дерево разделов (`?flat=1` — списком) |
-| `POST/PATCH/DELETE /api/categories[/{id}]` | разделы |
-| `GET/POST/PATCH/DELETE /api/pages[/{id}]` | страницы сайта |
-| `GET/POST/PATCH/DELETE /api/news[/{id}]` | новости |
-| `GET/PATCH /api/settings` | настройки сайта |
-| `GET/POST/DELETE /api/media` | изображения |
-| `GET /api/orders`, `GET /api/messages` | заказы и сообщения (право `admin`) |
+| `GET /api/products?category_id=&q=&page=&per=` | list products |
+| `GET /api/products/{id}` | product with its parameters |
+| `POST /api/products` | create a product |
+| `PATCH /api/products/{id}` | update a product |
+| `DELETE /api/products/{id}` | delete a product |
+| `GET /api/categories` | category tree (`?flat=1` for a flat list) |
+| `POST/PATCH/DELETE /api/categories[/{id}]` | categories |
+| `GET/POST/PATCH/DELETE /api/pages[/{id}]` | site pages |
+| `GET/POST/PATCH/DELETE /api/news[/{id}]` | news |
+| `GET/PATCH /api/settings` | site settings |
+| `GET/POST/DELETE /api/media` | images |
+| `GET /api/orders`, `GET /api/messages` | orders and messages (scope `admin`) |
 
-Подробные поля и параметры — в `references/endpoints.md`.
+Full field lists and parameters: `references/endpoints.md`.
 
-## Частые задачи
+## Common tasks
 
-### Добавить товар с фото
+### Create a product with a photo
 
 ```bash
-# 1. найти раздел
+# 1. find the category
 curl -H "Authorization: Bearer $TOKEN" "https://site.ru/api/categories?flat=1"
 
-# 2. создать товар
+# 2. create the product
 curl -X POST https://site.ru/api/products \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"Ящик «Дачный» 15×15","category_id":3,"sku":"DA151515",
-       "price":250,"short_description":"15×15×15 см, фанера",
-       "description":"<p>Описание</p>","images":[]}'
+  -d '{"title":"Box «Country» 15×15","category_id":3,"sku":"DA151515",
+       "price":250,"short_description":"15×15×15 cm, plywood",
+       "description":"<p>Description</p>","images":[]}'
 
-# 3. загрузить фото и сразу привязать к товару (id из ответа выше)
+# 3. upload a photo and attach it to the product (id from the response above)
 curl -X POST https://site.ru/api/media \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@photo.jpg" -F "product_id=42"
 ```
 
-Картинку можно передать и в base64:
+You can also send the image as base64:
 
 ```json
 {"image_base64": "data:image/jpeg;base64,...", "product_id": 42}
 ```
 
-### Заменить фото у товара
+### Replace a product's photos
 
-`PATCH /api/products/{id}` с полем `images` заменяет список **целиком**:
+`PATCH /api/products/{id}` with `images` replaces the list **entirely**:
 
 ```bash
 curl -X PATCH https://site.ru/api/products/42 \
@@ -106,9 +106,10 @@ curl -X PATCH https://site.ru/api/products/42 \
   -d '{"images":["20260101-abc.jpg","20260102-def.jpg"]}'
 ```
 
-Имена файлов — из ответа `POST /api/media` (поле `name`), либо пути `assets/…`.
+File names come from the `POST /api/media` response (`name` field), or use
+`assets/…` paths.
 
-### Поменять настройки
+### Change settings
 
 ```bash
 curl -X PATCH https://site.ru/api/settings \
@@ -116,30 +117,32 @@ curl -X PATCH https://site.ru/api/settings \
   -d '{"phone":"+7 900 000-00-00","notify_email":"shop@site.ru"}'
 ```
 
-Меняются только известные ключи; неизвестные молча игнорируются — сверяйтесь
-с `GET /api/settings`.
+Only known keys are changed; unknown ones are silently ignored — compare with
+`GET /api/settings`.
 
-## Правила безопасности
+## Safety rules
 
-- **Не удаляйте контент без явного разрешения.** `DELETE` необратим: товар
-  удаляется вместе с вариантами и характеристиками, файлы картинок — с диска.
-- Перед массовыми изменениями попросите владельца сделать бэкап
-  (админка → «Бэкап») или сами прочитайте текущее состояние через `GET`.
-- Не публикуйте токен в логах, коммитах и переписке. Если он засветился —
-  попросите отозвать его в админке и создать новый.
-- Сайт кэширует страницы; после изменений кэш чистится автоматически, но
-  обновление может занять до нескольких секунд.
-- HTML в `description` и `content` очищается на сервере: скрипты и опасные
-  атрибуты вырезаются. Это нормально, не пытайтесь их «протащить».
+- **Never delete content without explicit permission.** `DELETE` is
+  irreversible: a product is removed together with its variants and parameter
+  values, and image files are removed from disk.
+- Before bulk changes, ask the owner to make a backup (admin → "Бэкап"), or
+  read the current state via `GET` first.
+- Never publish the token in logs, commits or chat. If it leaks, ask to revoke
+  it in the admin panel and create a new one.
+- Pages are cached; the cache is cleared automatically after changes, but a
+  refresh may take a few seconds.
+- HTML in `description` and `content` is sanitized on the server: scripts and
+  dangerous attributes are stripped. That is expected — do not try to sneak
+  them through.
 
-## Диагностика
+## Troubleshooting
 
-| Симптом | Причина и что делать |
+| Symptom | Cause and fix |
 |---|---|
-| `401` «Нужен токен» | не передан заголовок `Authorization: Bearer …` |
-| `401` «Неверный или отозванный токен» | токен удалён/отозван — нужен новый из админки |
-| `403` «Токену не разрешено: …» | у токена нет нужного права; попросите добавить |
-| `404` «Неизвестный метод» | проверьте путь по `GET /api` |
-| `409` «Раздел не пуст» | сначала перенесите/удалите товары и подразделы |
-| `429` | превышен лимит запросов, подождите минуту |
-| Пусто в списке | проверьте `category_id` и `is_active` у товаров |
+| `401` "Нужен токен" | the `Authorization: Bearer …` header was not sent |
+| `401` "Неверный или отозванный токен" | token deleted or revoked — get a new one from the admin panel |
+| `403` "Токену не разрешено: …" | the token lacks that scope; ask to add it |
+| `404` "Неизвестный метод" | check the path against `GET /api` |
+| `409` "Раздел не пуст" | move or delete products and subcategories first |
+| `429` | rate limit hit, wait a minute |
+| Empty list | check `category_id` and product `is_active` |
