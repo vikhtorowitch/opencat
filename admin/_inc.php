@@ -2,11 +2,11 @@
 // OpenCat — подключение с обязательной проверкой входа
 require __DIR__ . '/_boot.php';
 
-if (empty($_SESSION['admin_id'])) {
+if (empty($_SESSION['admin_id']) && empty($_COOKIE[ADMIN_AUTH_COOKIE])) {
 	header('Location: login.php');
 	exit;
 }
-$ADMIN_USER = q1("SELECT * FROM users WHERE id=?", [(int)$_SESSION['admin_id']]);
+$ADMIN_USER = admin_current_user();
 if (!$ADMIN_USER) {
 	session_destroy();
 	header('Location: login.php');

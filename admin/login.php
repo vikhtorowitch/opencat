@@ -2,7 +2,8 @@
 // OpenCat — вход в админку
 require __DIR__ . '/_boot.php';
 
-if (!empty($_SESSION['admin_id'])) {
+// уже вошли (по сессии или по cookie) — сразу в панель
+if (admin_current_user()) {
 	header('Location: index.php');
 	exit;
 }
@@ -33,6 +34,8 @@ if (is_post()) {
 			csrf_rotate();
 			session_regenerate_id(true);
 			$_SESSION['admin_id'] = (int)$u['id'];
+			// резервный вход: работает, даже если PHP не сохраняет сессии
+			admin_auth_remember($u);
 			unset($_SESSION['login_fails'], $_SESSION['login_lock']);
 			rate_reset($rlKey);
 			header('Location: index.php');
@@ -64,6 +67,12 @@ if (is_post()) {
 	<label>Логин <input name="login" autofocus required></label>
 	<label>Пароль <input type="password" name="pass" required></label>
 	<button class="btn btn-pri btn-wide" type="submit">Войти</button>
+	<p class="muted" style="margin:14px 0 0;font-size:11.5px;text-align:center">
+		OpenCat <?= e(function_exists('app_version') ? app_version() : '') ?>
+		<?php if (empty($GLOBALS['session_ok'])): ?>
+			· сессии PHP недоступны, вход через защищённую cookie
+		<?php endif; ?>
+	</p>
 </form>
 </body>
 </html>

@@ -266,19 +266,72 @@ function slug_unique(string $table, string $slug, int $excludeId = 0): string {
 }
 
 // ---------- CSRF и флеш-сообщения ----------
+//
+// Токен не зависит от сессии: он подписан секретом сайта (HMAC) и содержит
+// время выдачи. Так вход в админку работает даже там, где PHP не сохраняет
+// сессию (нет прав на session.save_path, агрессивное кэширование и т. п.).
+// Дополнительно токен всё равно сверяется с сессией, если она есть.
+
+/** Секрет сайта для подписи токенов (файл в cache, иначе настройка в БД) */
+function csrf_secret(): string {
+	static $s = null;
+	if ($s !== null) return $s;
+
+	$f = ROOT . '/cache/csrf.key';
+	if (is_file($f)) {
+		$k = trim((string)@file_get_contents($f));
+		if (strlen($k) >= 32) return $s = $k;
+	}
+
+	$k = trim(setting('csrf_secret'));
+	if (strlen($k) >= 32) {
+		@file_put_contents($f, $k, LOCK_EX);
+		return $s = $k;
+	}
+
+	$k = bin2hex(random_bytes(32));
+	try { setting_save('csrf_secret', $k); } catch (Throwable $e) { /* БД недоступна */ }
+	@file_put_contents($f, $k, LOCK_EX);
+	return $s = $k;
+}
+
+/** Подписать метку времени: «время.подпись» в base64url */
+function csrf_sign(int $ts): string {
+	$sig = hash_hmac('sha256', (string)$ts, csrf_secret());
+	return rtrim(strtr(base64_encode($ts . '.' . $sig), '+/', '-_'), '=');
+}
+
+/** Проверить подписанный токен: подпись верна и не старше суток */
+function csrf_verify(string $t): bool {
+	if ($t === '' || strlen($t) > 200) return false;
+	$raw = base64_decode(strtr($t, '-_', '+/'), true);
+	if ($raw === false || strpos($raw, '.') === false) return false;
+	[$ts, $sig] = explode('.', $raw, 2);
+	if (!ctype_digit($ts)) return false;
+	$want = hash_hmac('sha256', $ts, csrf_secret());
+	if (!hash_equals($want, $sig)) return false;
+	// срок жизни токена: сутки (форма может быть открыта долго)
+	return (int)$ts > time() - 86400 && (int)$ts < time() + 300;
+}
 
 function csrf_token(): string {
-	if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
-	return $_SESSION['csrf'];
+	$t = csrf_sign(time());
+	// сессионную копию держим для совместимости и быстрой проверки
+	$_SESSION['csrf'] = $t;
+	return $t;
 }
 
 function csrf_valid(string $t): bool {
 	if ($t === '') return false;
+
+	// 1. подпись — работает без сессии
+	if (csrf_verify($t)) return true;
+
+	// 2. совпадение с сессией (текущий или предыдущий токен)
 	$cur = (string)($_SESSION['csrf'] ?? '');
-	// предыдущий токен принимаем: он мог остаться в форме, открытой до смены
-	// идентификатора сессии (вход, повторный вход в другой вкладке)
+	if ($cur !== '' && hash_equals($cur, $t)) return true;
 	$prev = (string)($_SESSION['csrf_prev'] ?? '');
-	return ($cur !== '' && hash_equals($cur, $t)) || ($prev !== '' && hash_equals($prev, $t));
+	return $prev !== '' && hash_equals($prev, $t);
 }
 
 /** Запомнить текущий токен как «предыдущий» — вызывать перед сменой сессии */

@@ -24,6 +24,7 @@ require ROOT . '/core/params.php';
 require ROOT . '/core/mail.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
+require ROOT . '/core/auth.php';
 require __DIR__ . '/_perms.php';
 
 security_headers();
@@ -35,7 +36,7 @@ header('Pragma: no-cache');
 header('Expires: 0');
 $secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $secureCookie]);
-session_start();
+$GLOBALS['session_ok'] = (bool)@session_start();
 load_settings();
 ensure_schema();
 
