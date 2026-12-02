@@ -210,6 +210,30 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .theme-card-meta code { font-size: 12px; }
 .theme-card-foot { margin-top: auto; padding-top: 4px; font-size: 13px; }
 
+/* ---------- Обновление сайта ---------- */
+.ver-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ver-card {
+	border: 1px solid var(--a-border); border-radius: 10px; padding: 12px 14px;
+	display: flex; flex-direction: column; gap: 3px; background: #fff;
+}
+.ver-card strong { font-size: 20px; line-height: 1.2; }
+.ver-label { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--a-muted); }
+.ver-ok { color: #047857; }
+.ver-warn { color: #b45309; }
+.checks td, .checks th { padding: 8px 12px; }
+.checks .check-group td {
+	background: var(--a-bg); font-size: 12px; text-transform: uppercase; letter-spacing: .4px;
+	color: var(--a-muted); padding: 6px 12px;
+}
+.check-ok { color: #047857; font-weight: 700; }
+.check-bad { color: #b91c1c; font-weight: 700; }
+.update-report {
+	background: #f8fafc; border: 1px solid var(--a-border); border-radius: 8px;
+	padding: 12px 14px; font-size: 13px; line-height: 1.6; font-family: ui-monospace, Consolas, monospace;
+	white-space: pre-wrap; word-break: break-word;
+}
+.update-report.is-error { background: #fef2f2; border-color: #fecaca; }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 860px) {
 	.admin-body { flex-direction: column; }

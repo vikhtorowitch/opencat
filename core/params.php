@@ -31,29 +31,35 @@ function params_schema(): array {
 }
 
 /**
- * Создаёт новые таблицы/колонки на уже установленном сайте (один раз).
- * Версия схемы хранится в настройке db_version.
+ * Применить недостающие миграции схемы на уже установленном сайте.
+ * Сами миграции описаны в core/update.php (schema_migrations), здесь — только
+ * точка входа: она вызывается на каждом запросе и ничего не делает, когда
+ * db_version актуален.
  */
 function ensure_schema(): void {
 	static $done = false;
 	if ($done) return;
 	$done = true;
-	$v = (int)setting('db_version', '1');
-	if ($v >= 4) return;
+	if (function_exists('update_schema')) {
+		update_schema();
+		return;
+	}
+	// запасной путь, если core/update.php почему-то не подключён
 	try {
+		$v = (int)setting('db_version', '1');
 		if ($v < 3) {
 			foreach (params_schema() as $sql) db()->exec(sql_prefix($sql));
 			foreach (variants_schema() as $sql) db()->exec(sql_prefix($sql));
-			// колонки варианта в позициях заказа
 			ensure_column('order_items', 'variant_id', db_driver() === 'mysql' ? 'INT UNSIGNED DEFAULT 0' : 'INTEGER DEFAULT 0');
 			ensure_column('order_items', 'variant_name', db_driver() === 'mysql' ? 'VARCHAR(190)' : 'TEXT');
 			setting_save('db_version', '3');
 		}
-		// метки товара: хит, новинка, популярный
-		ensure_column('products', 'is_hit', 'TINYINT DEFAULT 0');
-		ensure_column('products', 'is_new', 'TINYINT DEFAULT 0');
-		ensure_column('products', 'is_featured', 'TINYINT DEFAULT 0');
-		setting_save('db_version', '4');
+		if ($v < 4) {
+			ensure_column('products', 'is_hit', 'TINYINT DEFAULT 0');
+			ensure_column('products', 'is_new', 'TINYINT DEFAULT 0');
+			ensure_column('products', 'is_featured', 'TINYINT DEFAULT 0');
+			setting_save('db_version', '4');
+		}
 	} catch (Throwable $e) {
 		// база недоступна/только для чтения — не мешаем сайту работать
 	}

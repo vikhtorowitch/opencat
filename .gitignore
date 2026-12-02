@@ -13,6 +13,9 @@ backups/*
 assets/style.css
 assets/style.css.src
 
+# архивы релизов (собираются tools/make-release.php)
+dist/*
+
 # Архивы сборки/выгрузки
 *.zip
 *.tar.gz

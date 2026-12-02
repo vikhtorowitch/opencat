@@ -7,6 +7,7 @@ define('ROOT', __DIR__);
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
 require ROOT . '/core/theme.php';
+require ROOT . '/core/update.php';
 require ROOT . '/core/images.php';
 
 $installed = is_file(ROOT . '/config.php');
@@ -57,12 +58,12 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey VARCHAR(64) NOT NULL PRIMARY KEY, svalue TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, login VARCHAR(64) NOT NULL UNIQUE, pass_hash VARCHAR(255) NOT NULL, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}categories (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, description TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY parent_id (parent_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE IF NOT EXISTS {$p}products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, is_hit TINYINT DEFAULT 0, is_new TINYINT DEFAULT 0, is_featured TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}products (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED DEFAULT 0, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, sku VARCHAR(64), price DECIMAL(12,2) DEFAULT 0, short_description TEXT, description MEDIUMTEXT, images TEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, is_hit TINYINT DEFAULT 0, is_new TINYINT DEFAULT 0, is_featured TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id), KEY products_active (is_active, category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}pages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), is_active TINYINT DEFAULT 1, in_menu TINYINT DEFAULT 0, sort INT DEFAULT 0, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}news (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, slug VARCHAR(190) NOT NULL UNIQUE, content MEDIUMTEXT, seo_title VARCHAR(255), seo_description VARCHAR(255), published_at DATETIME, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE IF NOT EXISTS {$p}orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}orders (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_name VARCHAR(255), phone VARCHAR(64), email VARCHAR(128), comment TEXT, total DECIMAL(12,2) DEFAULT 0, status VARCHAR(32) DEFAULT 'new', created_at DATETIME, KEY status (status), KEY orders_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}order_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, order_id INT UNSIGNED DEFAULT 0, product_id INT UNSIGNED DEFAULT 0, title VARCHAR(255), price DECIMAL(12,2) DEFAULT 0, qty INT DEFAULT 1, variant_id INT UNSIGNED DEFAULT 0, variant_name VARCHAR(190), KEY order_id (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-                "CREATE TABLE IF NOT EXISTS {$p}messages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), contact VARCHAR(255), message TEXT, is_read TINYINT DEFAULT 0, created_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}messages (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), contact VARCHAR(255), message TEXT, is_read TINYINT DEFAULT 0, created_at DATETIME, KEY messages_unread (is_read, created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}redirects (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255), code INT DEFAULT 301, KEY from_url (from_url)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, category_id INT UNSIGNED NOT NULL DEFAULT 0, name VARCHAR(190) NOT NULL, code VARCHAR(190) NOT NULL, type VARCHAR(16) NOT NULL DEFAULT 'string', unit VARCHAR(32), options TEXT, sort INT DEFAULT 0, in_filter TINYINT DEFAULT 1, in_card TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY category_id (category_id), KEY code (code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}product_params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, param_id INT UNSIGNED NOT NULL, value TEXT, UNIQUE KEY product_param (product_id, param_id), KEY param_id (param_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -85,6 +86,9 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE INDEX IF NOT EXISTS {$p}product_params_param ON {$p}product_params (param_id)",
                 "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, name TEXT NOT NULL, image TEXT, sort INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)",
                 "CREATE INDEX IF NOT EXISTS {$p}product_variants_product ON {$p}product_variants (product_id)",
+                "CREATE INDEX IF NOT EXISTS {$p}products_active ON {$p}products (is_active, category_id)",
+                "CREATE INDEX IF NOT EXISTS {$p}orders_created ON {$p}orders (created_at)",
+                "CREATE INDEX IF NOT EXISTS {$p}messages_unread ON {$p}messages (is_read, created_at)",
         ];
 }
 
@@ -239,7 +243,10 @@ if (is_post() && !$installed) {
                                 'hero_neon' => '1',                                'phone' => '+7 (495) 123-45-67', 'email' => 'hello@yashiki-fanera.ru', 'address' => 'Москва, ул. Фанерная, 1', 'worktime' => 'Пн–Пт 9:00–19:00', 'notify_email' => '',
                                 'currency' => '₽', 'currency_code' => 'RUB', 'per_page' => '12',
                                 'cache_enabled' => '1', 'cache_ttl' => '3600',
-                                'filter_enabled' => '1', 'db_version' => '4',
+                                'filter_enabled' => '1',
+                                'db_version' => (string)(function_exists('schema_target') ? schema_target() : 4),
+                                'app_version' => function_exists('app_version') ? app_version() : '',
+                                'app_updated_at' => date('Y-m-d H:i:s'),
                                 'theme' => 'boxes_black',
                                 'head_code' => '', 'robots_extra' => '',
                         ];

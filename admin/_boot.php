@@ -17,6 +17,7 @@ if (!empty(config()['debug'])) ini_set('display_errors', '1');
 require ROOT . '/core/functions.php';
 require ROOT . '/core/cache.php';
 require ROOT . '/core/theme.php';
+require ROOT . '/core/update.php';
 require ROOT . '/core/images.php';
 require ROOT . '/core/variants.php';
 require ROOT . '/core/params.php';
@@ -63,9 +64,11 @@ function admin_layout_start(string $title, string $active = ''): void {
         $flashes = get_flashes();
         $newOrders = 0;
         $newMsgs = 0;
+        $updateBadge = 0;
         try {
                 $newOrders = (int)qv("SELECT COUNT(*) FROM orders WHERE status='new'");
                 $newMsgs = (int)qv("SELECT COUNT(*) FROM messages WHERE is_read=0");
+                if (function_exists('update_needed') && update_needed()) $updateBadge = 1;
         } catch (Throwable $e) {}
         $nav = [
                 ['index.php', 'Дашборд', 'index', 0],
@@ -78,6 +81,7 @@ function admin_layout_start(string $title, string $active = ''): void {
                 ['templates.php', 'Наборы шаблонов', 'templates', 0],
                 ['redirects.php', 'Редиректы', 'redirects', 0],
                 ['backup.php', 'Бэкап', 'backup', 0],
+                ['update.php', 'Обновление', 'update', $updateBadge],
         ];
         ?><!DOCTYPE html>
 <html lang="ru">

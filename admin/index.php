@@ -20,6 +20,11 @@ admin_layout_start('Дашборд', 'index');
 <?php if (is_file(ROOT . '/install.php')): ?>
 <div class="flash flash-err"><strong>Безопасность:</strong> удалите файл install.php с сервера — установка завершена.</div>
 <?php endif; ?>
+<?php if (function_exists('update_needed') && update_needed()): ?>
+<div class="flash flash-warn"><strong>Обновление:</strong> файлы сайта новее установленной версии
+	(<?= e(app_version_installed() !== '' ? app_version_installed() : 'версия не записана') ?> → <?= e(app_version()) ?>).
+	<a href="update.php">Завершить обновление</a>.</div>
+<?php endif; ?>
 <?php if (setting('site_url') === ''): ?>
 <div class="flash flash-warn"><strong>SEO:</strong> укажите адрес сайта в <a href="settings.php">Настройках</a> — это нужно для правильных canonical и sitemap.</div>
 <?php endif; ?>
