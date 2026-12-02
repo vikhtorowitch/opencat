@@ -19,7 +19,12 @@ function cart_parse_key($k): array {
 /** Отметить, что у покупателя есть корзина (cookie отключает страничный кэш) */
 function cart_touch(): void {
 	if (empty($_COOKIE['cart_id'])) {
-		setcookie('cart_id', bin2hex(random_bytes(8)), ['expires' => time() + 2592000, 'path' => '/', 'samesite' => 'Lax']);
+		$secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+			|| (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+		setcookie('cart_id', bin2hex(random_bytes(8)), [
+			'expires' => time() + 2592000, 'path' => '/', 'samesite' => 'Lax',
+			'httponly' => true, 'secure' => $secure,
+		]);
 	}
 }
 

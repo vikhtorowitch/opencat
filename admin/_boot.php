@@ -24,6 +24,7 @@ require ROOT . '/core/params.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
 
+security_headers();
 $secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $secureCookie]);
 session_start();

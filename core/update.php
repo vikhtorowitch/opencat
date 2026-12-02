@@ -311,6 +311,30 @@ function update_pkg_version(string $root): string {
 	return '';
 }
 
+/** PHP-файлы, разрешённые в пакете обновления (остальное — не код OpenCat) */
+function update_php_dirs(): array {
+	return ['core', 'admin', 'templates', 'tools', 'install.php', 'index.php', 'config.sample.php'];
+}
+
+/** Найти PHP-файл вне разрешённых путей. Возвращает относительный путь или ''. */
+function update_scan_php(string $root): string {
+	$it = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+		RecursiveIteratorIterator::SELF_FIRST
+	);
+	foreach ($it as $file) {
+		if (!$file->isFile()) continue;
+		$rel = str_replace('\\', '/', substr($file->getPathname(), strlen(rtrim($root, '/')) + 1));
+		if (substr($rel, -4) !== '.php' && substr($rel, -5) !== '.phtml') continue;
+		$ok = false;
+		foreach (update_php_dirs() as $d) {
+			if ($rel === $d || strpos($rel, $d . '/') === 0) { $ok = true; break; }
+		}
+		if (!$ok) return $rel;
+	}
+	return '';
+}
+
 /** Записать файл, создав папки. Атомарно: временный файл + переименование. */
 function update_write(string $path, string $content): bool {
 	$dir = dirname($path);
@@ -474,6 +498,15 @@ function update_from_zip(string $zip, bool $overwriteTemplates = false, bool $fo
 	if (!is_file($root . '/index.php') || !is_file($root . '/core/update.php')) {
 		update_rmdir($tmp);
 		$rep['error'] = 'Это не архив OpenCat: нет index.php или core/update.php';
+		return $rep;
+	}
+
+	// PHP-файлы разрешены только в известных папках кода — иначе архив может
+	// пронести скрипт в uploads/ или data/ (они закрыты от веба, но лучше не рисковать)
+	$bad = update_scan_php($root);
+	if ($bad !== '') {
+		update_rmdir($tmp);
+		$rep['error'] = 'В архиве PHP-файл вне папок кода: ' . $bad;
 		return $rep;
 	}
 

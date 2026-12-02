@@ -43,10 +43,14 @@ function apply_redirects(): void {
                 if ($p === '') $p = '/';
                 $r = q1("SELECT * FROM redirects WHERE LOWER(from_url)=? LIMIT 1", [$p]);
                 if ($r) {
-                        $to = $r['to_url'];
+                        $to = (string)$r['to_url'];
                         if (strpos($to, '/') === 0) $to = url($to);
-                        header('Location: ' . $to, true, (int)$r['code'] ?: 301);
-                        exit;
+                        // защита от header injection: только один адрес, без переводов строк
+                        $to = preg_replace('/[\r\n]+/', '', $to);
+                        if ($to !== '') {
+                                header('Location: ' . $to, true, (int)$r['code'] ?: 301);
+                                exit;
+                        }
                 }
         } catch (Throwable $e) { /* таблицы ещё нет — пропускаем */ }
 }

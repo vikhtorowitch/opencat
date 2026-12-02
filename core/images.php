@@ -143,7 +143,7 @@ function img_unlink(?string $file): void {
  * $file — имя из uploads; $thumb — использовать миниатюру.
  */
 function img_tag(?string $file, bool $thumb = false, string $alt = '', string $class = ''): string {
-	if (!$file) return '';
+	if (!$file || strpos($file, '/') !== false || strpos($file, '\\') !== false || strpos($file, "..") !== false) return '';
 	$dir = $thumb ? 'uploads/th/' : 'uploads/';
 	$base = pathinfo($file, PATHINFO_FILENAME);
 	$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));

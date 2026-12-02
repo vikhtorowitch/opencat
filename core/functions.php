@@ -18,6 +18,27 @@ function redirect(string $to): void {
 	exit;
 }
 
+/**
+ * Заголовки безопасности для всех ответов. Вызывается один раз на запрос —
+ * во фронте и в админке (до любого вывода).
+ */
+function security_headers(): void {
+	static $done = false;
+	if ($done) return;
+	$done = true;
+	header('X-Content-Type-Options: nosniff');
+	header('X-Frame-Options: SAMEORIGIN');
+	header('Referrer-Policy: strict-origin-when-cross-origin');
+	header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+	$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+		|| (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+	if ($https) header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+	// базовый CSP: без инлайн-скриптов из чужих источников, всё своё; head_code и
+	// счетчики могут добавлять инлайн — потому только report-эффективные директивы
+	// не блокируем, ограничиваем источники объектов и фреймов
+	header("Content-Security-Policy: object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+}
+
 // ---------- Настройки ----------
 
 /**
@@ -538,17 +559,57 @@ function paginate(int $total, int $page, int $perPage, string $path, array $para
 function sanitize_html(string $html): string {
 	// целиком вырезаем script/style вместе с содержимым
 	$html = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $html);
-	$allowed = '<p><br><b><strong><i><em><u><s><ul><ol><li><a><img><h1><h2><h3><h4>'
-		. '<blockquote><table><thead><tbody><tr><td><th><figure><figcaption><span><div><code><pre><hr><sub><sup><small><mark>';
-	$html = strip_tags($html, $allowed);
-	// удаляем опасные атрибуты: обработчики событий, стили, srcdoc, formaction, xlink:href
-	$html = preg_replace('/\s(?:on\w+|style|srcdoc|formaction|xlink:href)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
-	// нейтрализуем javascript:/vbscript:/data: в href/src — с учётом кавычек, сущностей и пробелов
-	$html = preg_replace_callback('/\s(href|src)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]*))/i', function ($m) {
-		$val = (isset($m[3]) && $m[3] !== '') ? $m[3] : ((isset($m[4]) && $m[4] !== '') ? $m[4] : ($m[5] ?? ''));
-		$norm = strtolower(preg_replace('/[\x00-\x20\x7f]+/', '', html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-		if ($norm !== '' && preg_match('#^(javascript|vbscript|data):#', $norm)) return ' ' . $m[1] . '=""';
-		return $m[0];
+	// неразрешённые теги убираем вместе с содержимым (svg/math/object/embed/iframe/form могут нести скрипты)
+	$html = preg_replace('#<\s*(svg|math|object|embed|iframe|form|noscript|template|link|meta|base)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html);
+	$allowed = ['p','br','b','strong','i','em','u','s','ul','ol','li','a','img','h1','h2','h3','h4',
+		'blockquote','table','thead','tbody','tr','td','th','figure','figcaption','span','div','code','pre','hr','sub','sup','small','mark'];
+	$allowedAttr = [
+		'a' => ['href', 'title', 'target', 'rel'],
+		'img' => ['src', 'alt', 'width', 'height', 'loading'],
+		'td' => ['colspan', 'rowspan'], 'th' => ['colspan', 'rowspan'],
+	];
+	$globalAttr = ['class'];
+
+	// разбираем каждый тег, собираем заново только из разрешённых атрибутов —
+	// это закрывает весь класс обходов через кавычки и «недозакрытые» значения
+	$html = preg_replace_callback('#<\s*/?\s*([a-z][a-z0-9]*)\b([^>]*)>#i', function ($m) use ($allowed, $allowedAttr, $globalAttr) {
+		$tag = strtolower($m[1]);
+		if (!in_array($tag, $allowed, true)) return '';
+		$closing = ltrim($m[0], '<') !== $m[0] && preg_match('#^<\s*/#', $m[0]) === 1;
+		if ($closing) return '</' . $tag . '>';
+
+		// атрибуты: name="v" | name='v' | name=v ; незакрытая кавычка = значение до конца тега
+		preg_match_all('#([a-z][a-z0-9\-:]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|"([^>]*)|\'([^>]*)|([^\s"\'>]*))#i', $m[2], $am, PREG_SET_ORDER);
+		$attrs = [];
+		foreach ($am as $a) {
+			$name = strtolower($a[1]);
+			if (!in_array($name, $globalAttr, true) && !in_array($name, $allowedAttr[$tag] ?? [], true)) continue;
+			$val = $a[2] ?? '';
+			if ($val === '' && isset($a[3]) && $a[3] !== '') $val = $a[3];
+			if ($val === '' && isset($a[4]) && $a[4] !== '') $val = $a[4];
+			if ($val === '' && isset($a[5]) && $a[5] !== '') $val = $a[5];
+			if ($val === '' && isset($a[6]) && $a[6] !== '') $val = $a[6];
+			// нормализуем: сущности, управляющие символы, регистр
+			$norm = strtolower(preg_replace('/[\x00-\x20\x7f]+/', '', html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+			if (in_array($name, ['href', 'src'], true)) {
+				// разрешены: абсолютные http(s), пути от корня, относительные без схемы, якоря, mailto/tel
+				$ok = $norm === ''
+					|| preg_match('~^(https?:|/|#|mailto:|tel:)~', $norm)
+					|| (preg_match('~^[a-z0-9][a-z0-9._/\-]*~', $norm) && !preg_match('~^[a-z][a-z0-9+.\-]*:~', $norm));
+				// data: — только растровые картинки в base64; SVG в любом виде исполняет скрипты
+				if ($name === 'src' && preg_match('~^data:image/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]*$~i', $norm)) $ok = true;
+				// в значении не должно быть < > " ' и слов-обработчиков — это всегда попытка обхода
+				if (preg_match('~[<>"\']|\son\w+\s*=~i', $val)) $ok = false;
+				if (!$ok) continue;
+			}
+			if ($name === 'target' && !in_array($norm, ['_blank', '_self'], true)) continue;
+			if ($name === 'target' && $norm === '_blank') $attrs['rel'] = 'noopener';
+			$attrs[$name] = $val;
+		}
+		$out = '<' . $tag;
+		foreach ($attrs as $n => $v) $out .= ' ' . $n . '="' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '"';
+		return $out . '>';
 	}, $html);
+	// незакрытые/лишние кавычки, оставшиеся вне тегов, больше не опасны: теги уже собраны заново
 	return $html;
 }
