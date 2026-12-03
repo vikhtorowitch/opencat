@@ -134,14 +134,19 @@ function render_home(): void {
 }
 
 function render_catalog_root(): void {
-        ctx(title_of('Каталог продукции'), '', '/catalog');
+        $path = '/catalog';
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        ctx(title_of('Каталог продукции'), '', $page > 1 ? $path . '?page=' . $page : $path);
         $subs = [];
         foreach (categories_tree()['root'] as $id) $subs[] = cat_by($id);
         $bc = breadcrumbs([['title' => 'Каталог']]);
         $per = max(1, (int)setting('per_page', '12'));
         $total = (int)qv("SELECT COUNT(*) FROM products WHERE is_active=1");
-        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT $per")->fetchAll();
-        view('category', ['cat' => null, 'subs' => $subs, 'products' => $products, 'total' => $total, 'page' => 1, 'per' => $per, 'path' => '/catalog', 'bc' => $bc]);
+        $totalPages = $per > 0 ? (int)ceil($total / $per) : 1;
+        if ($page > 1 && $page > $totalPages) { render_404(); return; }
+        $offset = ($page - 1) * $per;
+        $products = q("SELECT * FROM products WHERE is_active=1 ORDER BY sort, id DESC LIMIT $per OFFSET $offset")->fetchAll();
+        view('category', ['cat' => null, 'subs' => $subs, 'products' => $products, 'total' => $total, 'page' => $page, 'per' => $per, 'path' => $path, 'bc' => $bc]);
 }
 
 function render_category(array $cat): void {
