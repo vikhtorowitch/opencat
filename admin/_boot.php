@@ -109,10 +109,18 @@ function admin_layout_start(string $title, string $active = ''): void {
 <script src="admin.js?v=<?= (int)(@filemtime(__DIR__ . '/admin.js') ?: 1) ?>" defer></script>
 </head>
 <body class="admin-body">
+<input type="checkbox" id="admin-nav-toggle" class="admin-nav-toggle" aria-label="Меню">
+<header class="admin-topbar">
+	<label for="admin-nav-toggle" class="admin-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+	<span class="admin-topbar-title"><?= e($title) ?></span>
+	<a class="admin-topbar-site" href="<?= e(site_root_url()) ?>" target="_blank">Сайт &rarr;</a>
+</header>
+<label for="admin-nav-toggle" class="admin-backdrop" aria-hidden="true"></label>
 <aside class="admin-side">
         <div class="admin-logo">
                 <img src="<?= e(root_base()) ?>/assets/logo.png" alt="" width="28" height="28" class="admin-logo-img">
                 <span class="admin-logo-text"><?= e(setting('site_name')) ?><span class="muted">панель</span></span>
+                <label for="admin-nav-toggle" class="admin-side-close" aria-hidden="true">&times;</label>
         </div>
         <nav>
                 <?php foreach ($nav as [$file, $label, $key, $badge]): ?>

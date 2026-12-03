@@ -206,7 +206,7 @@ if ($a === 'edit'):
 
 <div class="panel">
 	<h2>Файлы набора «<?= e($currentName) ?>»</h2>
-	<table>
+	<table class="files-table">
 		<thead><tr><th>Файл</th><th>Размер</th><th>Изменён</th><th class="ta-r">Действия</th></tr></thead>
 		<tbody>
 		<?php foreach (theme_editable_files($current) as $f):
