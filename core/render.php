@@ -25,6 +25,7 @@ function route_dispatch(string $p): void {
                 case 'robots.txt': render_robots(); return;
                 case 'favicon.ico': render_favicon(); return;
                 case 'theme.css': render_theme_css(); return;
+                case 'theme-asset': render_theme_asset((string)($segs[1] ?? ''), (string)($segs[2] ?? '')); return;
                 case 'api': api_dispatch(array_slice($segs, 1)); return;
         }
 

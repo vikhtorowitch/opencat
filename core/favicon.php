@@ -44,9 +44,30 @@ function favicon_version(string $path): string {
 	return substr(md5($m . '-' . $s), 0, 8);
 }
 
-/** PNG 180×180 для apple-touch-icon: своя иконка или логотип CMS по умолчанию */
+/**
+ * Иконка сайта с учётом набора шаблонов: своя из uploads, затем favicon.ico
+ * активного набора, затем общая из assets. Так набор может принести свой знак,
+ * не трогая файлы других наборов.
+ */
+function site_favicon_url(): string {
+	if (favicon_is_custom()) return favicon_url();
+	$own = theme_dir() . '/favicon.ico';
+	if (is_file($own) && function_exists('theme_asset_url')) return theme_asset_url('favicon.ico');
+	return favicon_url();
+}
+
+/** MIME иконки сайта (в паре с site_favicon_url) */
+function site_favicon_mime(): string {
+	if (favicon_is_custom()) return favicon_mime(favicon_path());
+	$own = theme_dir() . '/favicon.ico';
+	return is_file($own) ? 'image/x-icon' : favicon_mime(favicon_path());
+}
+
+/** PNG 180×180 для apple-touch-icon: своя иконка, знак набора или логотип CMS по умолчанию */
 function favicon_apple_url(): string {
 	if (!favicon_is_custom()) {
+		$own = theme_dir() . '/logo-180.png';
+		if (is_file($own) && function_exists('theme_asset_url')) return theme_asset_url('logo-180.png');
 		$p = ROOT . '/assets/logo-site-180.png';
 		return is_file($p) ? root_base() . '/assets/logo-site-180.png?v=' . favicon_version($p) : '';
 	}

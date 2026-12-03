@@ -16,7 +16,7 @@
 <?php if ($CTX['og_image']): ?><meta property="og:image" content="<?= e($CTX['og_image']) ?>"><?php endif; ?>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f6f2ea">
-<link rel="icon" href="<?= e(favicon_url()) ?>" type="<?= e(favicon_mime(favicon_path())) ?>">
+<link rel="icon" href="<?= e(site_favicon_url()) ?>" type="<?= e(site_favicon_mime()) ?>">
 <?php $appleIcon = favicon_apple_url(); if ($appleIcon !== ''): ?><link rel="apple-touch-icon" href="<?= e($appleIcon) ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?= e(theme_css_url()) ?>">
 <?php foreach ($CTX['jsonld'] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
@@ -30,7 +30,7 @@
 	<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Открыть меню">
 	<div class="wrap hdr-in">
 		<a class="brand" href="<?= e(url('/')) ?>" aria-label="<?= e(setting('site_name')) ?> — на главную">
-			<img class="brand-logo" src="<?= e(url('/assets/logo-site.png')) ?>" alt="" width="36" height="36">
+			<img class="brand-logo" src="<?= e(theme_asset_url('logo.png')) ?>" alt="" width="36" height="36">
 			<span class="brand-text">
 				<span class="brand-name"><?= e(setting('site_name', 'Фанерные ящики')) ?></span>
 				<span class="brand-tag">мастерская фанерных ящиков</span>

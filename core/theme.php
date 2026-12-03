@@ -111,6 +111,37 @@ function theme_path(string $file): string {
 	return is_file($fallback) ? $fallback : $p;
 }
 
+/** Публичный адрес картинки темы: своя из templates/<набор>/ или общая из assets/ */
+function theme_asset_url(string $name): string {
+	$name = basename($name);
+	$own = theme_dir() . '/' . $name;
+	if (is_file($own)) {
+		return root_base() . '/theme-asset/' . rawurlencode(theme_name()) . '/' . rawurlencode($name)
+			. '?v=' . favicon_version($own);
+	}
+	return root_base() . '/assets/' . rawurlencode($name);
+}
+
+/** Отдать картинку активного набора: /theme-asset/<набор>/<файл> */
+function render_theme_asset(string $slug, string $file): void {
+	global $nocache;
+	$nocache = true;
+	$file = basename($file);
+	$ok = theme_slug_ok($slug) && $slug === theme_name()
+		&& (bool)preg_match('/^[A-Za-z0-9_\-]+\.(png|jpe?g|webp|ico)$/i', $file);
+	$path = $ok ? ROOT . '/templates/' . $slug . '/' . $file : '';
+	if (!$ok || !is_file($path)) {
+		http_response_code(404);
+		header('Content-Type: text/plain; charset=utf-8');
+		echo 'not found';
+		return;
+	}
+	header('Content-Type: ' . favicon_mime($path));
+	header('Cache-Control: public, max-age=86400');
+	header('ETag: "' . favicon_version($path) . '"');
+	readfile($path);
+}
+
 /** Публичный адрес CSS активного набора.
  *  CSS копируется в реальный файл (assets/style.css), поэтому отдаётся на любом
  *  сервере — без зависимости от mod_rewrite. Если assets недоступен на запись,
