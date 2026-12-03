@@ -63,6 +63,21 @@ function site_favicon_mime(): string {
 	return is_file($own) ? 'image/x-icon' : favicon_mime(favicon_path());
 }
 
+/**
+ * Иконка админки: всегда знак OpenCat (котик), независимо от иконки сайта.
+ * Своя иконка сайта и иконка набора здесь намеренно игнорируются, чтобы
+ * панель управления нельзя было спутать с публичным сайтом.
+ */
+function admin_favicon_url(): string {
+	$p = ROOT . '/assets/favicon.ico';
+	return root_base() . '/assets/favicon.ico?v=' . favicon_version($p);
+}
+
+/** MIME иконки админки */
+function admin_favicon_mime(): string {
+	return 'image/x-icon';
+}
+
 /** PNG 180×180 для apple-touch-icon: своя иконка, знак набора или логотип CMS по умолчанию */
 function favicon_apple_url(): string {
 	if (!favicon_is_custom()) {

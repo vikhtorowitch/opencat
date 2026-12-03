@@ -103,7 +103,7 @@ function admin_layout_start(string $title, string $active = ''): void {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> — Панель управления</title>
-<link rel="icon" href="<?= e(favicon_url()) ?>" type="<?= e(favicon_mime(favicon_path())) ?>">
+<link rel="icon" href="<?= e(admin_favicon_url()) ?>" type="<?= e(admin_favicon_mime()) ?>">
 <link rel="stylesheet" href="admin.css?v=<?= (int)(@filemtime(__DIR__ . '/admin.css') ?: 1) ?>">
 <script src="editor.js?v=<?= (int)(@filemtime(__DIR__ . '/editor.js') ?: 1) ?>" defer></script>
 <script src="admin.js?v=<?= (int)(@filemtime(__DIR__ . '/admin.js') ?: 1) ?>" defer></script>
