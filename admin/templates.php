@@ -85,25 +85,29 @@ if (is_post()) {
 
 		@file_put_contents(ROOT . '/' . $p, $content);
 
-		// проверка PHP-шаблонов: если шаблон сломан — откатываем
+		// Проверка PHP-шаблонов: только синтаксис, без выполнения.
+		// Шаблон рассчитан на контекст страницы ($CTX, $products, cart_count() и др.),
+		// поэтому подключать его в админке нельзя — получим ложную ошибку
+		// «Call to undefined function». token_get_all с TOKEN_PARSE ловит
+		// настоящие синтаксические ошибки, ничего не исполняя.
 		$err = null;
 		if (substr($p, -4) === '.php') {
-			ob_start();
 			try {
-				include ROOT . '/' . $p;
-			} catch (Throwable $ex) {
-				$err = $ex->getMessage();
+				token_get_all($content, TOKEN_PARSE);
+			} catch (ParseError $e) {
+				$err = $e->getMessage() . ' — строка ' . $e->getLine();
+			} catch (Throwable $e) {
+				$err = $e->getMessage();
 			}
-			ob_end_clean();
 		}
 		if ($err !== null) {
 			$baks = glob($bdir . '/' . basename($p) . '.*.bak') ?: [];
 			sort($baks);
 			$last = end($baks);
 			if ($last && @copy($last, ROOT . '/' . $p)) {
-				flash('В шаблоне ошибка PHP (' . $err . ') — сохранение отменено, вернулась предыдущая версия', 'err');
+				flash('Синтаксическая ошибка PHP: ' . $err . '. Сохранение отменено, вернулась предыдущая версия', 'err');
 			} else {
-				flash('В шаблоне ошибка PHP: ' . $err . ' — исправьте её вручную!', 'err');
+				flash('Синтаксическая ошибка PHP: ' . $err . '. Исправьте её вручную!', 'err');
 			}
 		} else {
 			flash('Файл ' . $p . ' сохранён' . (substr($p, -4) === '.php' ? ' (синтаксис проверен)' : ''));
