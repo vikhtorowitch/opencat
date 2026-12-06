@@ -24,6 +24,7 @@ require ROOT . '/core/params.php';
 require ROOT . '/core/mail.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
+require ROOT . '/core/push.php';
 require ROOT . '/core/auth.php';
 require __DIR__ . '/_perms.php';
 
@@ -90,6 +91,7 @@ function admin_layout_start(string $title, string $active = ''): void {
                 ['settings.php', 'Настройки', 'settings', 0],
                 ['templates.php', 'Наборы шаблонов', 'templates', 0],
                 ['api.php', 'API для агентов', 'api', 0],
+                ['notifications.php', 'Уведомления', 'notifications', 0],
                 ['redirects.php', 'Редиректы', 'redirects', 0],
                 ['backup.php', 'Бэкап', 'backup', 0],
                 ['update.php', 'Обновление', 'update', $updateBadge],
@@ -104,6 +106,12 @@ function admin_layout_start(string $title, string $active = ''): void {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> — Панель управления</title>
 <link rel="icon" href="<?= e(admin_favicon_url()) ?>" type="<?= e(admin_favicon_mime()) ?>">
+<link rel="manifest" href="manifest.php?v=<?= (int)(@filemtime(__DIR__ . '/manifest.php') ?: 1) ?>">
+<meta name="theme-color" content="#0f172a">
+<?php $appleIcon = favicon_apple_url(); if ($appleIcon !== ''): ?><link rel="apple-touch-icon" href="<?= e($appleIcon) ?>"><?php endif; ?>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OpenCat">
 <link rel="stylesheet" href="admin.css?v=<?= (int)(@filemtime(__DIR__ . '/admin.css') ?: 1) ?>">
 <script src="editor.js?v=<?= (int)(@filemtime(__DIR__ . '/editor.js') ?: 1) ?>" defer></script>
 <script src="admin.js?v=<?= (int)(@filemtime(__DIR__ . '/admin.js') ?: 1) ?>" defer></script>
@@ -148,7 +156,18 @@ function admin_layout_start(string $title, string $active = ''): void {
 }
 
 function admin_layout_end(): void {
-        ?></main>
+        ?>
+</main>
+<?php if (function_exists('push_enabled') && push_enabled()): ?>
+<script>
+// Держим service worker готовым: по нему приходят push-уведомления.
+if ('serviceWorker' in navigator) {
+	window.addEventListener('load', function () {
+		navigator.serviceWorker.register(<?= json_encode(root_base() . '/admin/sw.php') ?>, { scope: <?= json_encode(root_base() . '/admin/') ?> }).catch(function () {});
+	});
+}
+</script>
+<?php endif; ?>
 </body>
 </html><?php
 }

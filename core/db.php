@@ -40,7 +40,7 @@ function sql_prefix(string $sql): string {
 	if ($re === null) {
 		// все таблицы OpenCat; порядок — от длинных имён к коротким,
 		// чтобы product_params не перехватывался словом params
-		$names = ['product_variants', 'product_params', 'api_tokens', 'order_items', 'categories', 'redirects',
+		$names = ['push_subscriptions', 'product_variants', 'product_params', 'api_tokens', 'order_items', 'categories', 'redirects',
 			'messages', 'products', 'settings', 'orders', 'params', 'pages', 'users', 'news'];
 		$re = '/\b(' . implode('|', $names) . ')\b/';
 	}

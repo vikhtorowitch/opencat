@@ -26,6 +26,7 @@ require ROOT . '/core/params.php';
 require ROOT . '/core/mail.php';
 require ROOT . '/core/favicon.php';
 require ROOT . '/core/seo.php';
+require ROOT . '/core/push.php';
 require ROOT . '/core/render.php';
 require ROOT . '/core/api.php';
 

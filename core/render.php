@@ -312,6 +312,14 @@ function render_callback(string $kind): void {
                                 [$name, $phone, $email, $comment, now()]);
                         $oid = (int)last_id();
 
+                        if (function_exists('push_notify_admins')) {
+                                push_notify_admins(
+                                        $marker,
+                                        $name . ($phone !== '' ? ', ' . $phone : '') . ' — заявка №' . $oid,
+                                        url('/admin/orders.php?id=' . $oid)
+                                );
+                        }
+
                         $to = setting('notify_email', setting('email'));
                         if ($to) {
                                 mail_send($to, $marker . ' — ' . setting('site_name'),
@@ -392,6 +400,13 @@ function render_contacts(): void {
                 elseif (!rate_limit('contact:' . client_ip(), 5, 600)) $errors[] = 'Слишком много сообщений. Попробуйте позже.';
                 else {
                         q("INSERT INTO messages (name, contact, message, created_at) VALUES (?,?,?,?)", [$name, $contact, $msg, now()]);
+                        if (function_exists('push_notify_admins')) {
+                                push_notify_admins(
+                                        'Новое сообщение',
+                                        $name . ': ' . mb_substr($msg, 0, 120, 'UTF-8'),
+                                        url('/admin/messages.php')
+                                );
+                        }
                         $to = setting('notify_email', setting('email'));
                         if ($to) {
                                 mail_send($to, 'Новое сообщение с сайта ' . setting('site_name'),
@@ -498,6 +513,14 @@ function cart_checkout(): void {
                 if ($pdo->inTransaction()) $pdo->rollBack();
                 flash('Не удалось оформить заказ. Попробуйте ещё раз.', 'err');
                 redirect(url('/cart'));
+        }
+
+        if (function_exists('push_notify_admins')) {
+                push_notify_admins(
+                        'Новый заказ №' . $oid,
+                        $name . ' — ' . money($total),
+                        url('/admin/orders.php?id=' . $oid)
+                );
         }
 
         $to = setting('notify_email', setting('email'));

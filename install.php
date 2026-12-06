@@ -69,6 +69,7 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE TABLE IF NOT EXISTS {$p}product_params (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, param_id INT UNSIGNED NOT NULL, value TEXT, UNIQUE KEY product_param (product_id, param_id), KEY param_id (param_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}product_variants (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id INT UNSIGNED NOT NULL, name VARCHAR(190) NOT NULL, image VARCHAR(255), sort INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME, updated_at DATETIME, KEY product_id (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 "CREATE TABLE IF NOT EXISTS {$p}api_tokens (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, name VARCHAR(190) NOT NULL, token_hash CHAR(64) NOT NULL, scopes TEXT, is_active TINYINT DEFAULT 1, last_used_at DATETIME, created_at DATETIME, UNIQUE KEY token_hash (token_hash)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE IF NOT EXISTS {$p}push_subscriptions (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, endpoint_hash CHAR(64) NOT NULL, endpoint TEXT, p256dh TEXT, auth TEXT, admin_id INT UNSIGNED DEFAULT 0, user_agent VARCHAR(255), fails INT DEFAULT 0, last_ok_at DATETIME, created_at DATETIME, UNIQUE KEY push_endpoint (endpoint_hash)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ];
         return [
                 "CREATE TABLE IF NOT EXISTS {$p}settings (skey TEXT NOT NULL PRIMARY KEY, svalue TEXT)",
@@ -89,6 +90,8 @@ function install_schema(string $driver, string $prefix = ''): array {
                 "CREATE INDEX IF NOT EXISTS {$p}product_variants_product ON {$p}product_variants (product_id)",
                 "CREATE TABLE IF NOT EXISTS {$p}api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL, scopes TEXT, is_active INTEGER DEFAULT 1, last_used_at TEXT, created_at TEXT)",
                 "CREATE UNIQUE INDEX IF NOT EXISTS {$p}api_tokens_hash ON {$p}api_tokens (token_hash)",
+                "CREATE TABLE IF NOT EXISTS {$p}push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint_hash TEXT NOT NULL UNIQUE, endpoint TEXT, p256dh TEXT, auth TEXT, admin_id INTEGER DEFAULT 0, user_agent TEXT, fails INTEGER DEFAULT 0, last_ok_at TEXT, created_at TEXT)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS {$p}push_endpoint ON {$p}push_subscriptions (endpoint_hash)",
                 "CREATE INDEX IF NOT EXISTS {$p}products_active ON {$p}products (is_active, category_id)",
                 "CREATE INDEX IF NOT EXISTS {$p}orders_created ON {$p}orders (created_at)",
                 "CREATE INDEX IF NOT EXISTS {$p}messages_unread ON {$p}messages (is_read, created_at)",

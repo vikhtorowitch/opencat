@@ -16,6 +16,7 @@ function admin_sections(): array {
 		'backup'    => 'Бэкап',
 		'update'    => 'Обновление',
 		'api'       => 'API для агентов',
+		'notifications' => 'Уведомления',
 	];
 }
 
@@ -24,7 +25,7 @@ function admin_section_groups(): array {
 	return [
 		'Контент' => ['catalog', 'pages', 'news'],
 		'Продажи' => ['orders', 'messages'],
-		'Система' => ['settings', 'templates', 'redirects', 'backup', 'update', 'api'],
+		'Система' => ['settings', 'templates', 'redirects', 'backup', 'update', 'api', 'notifications'],
 	];
 }
 

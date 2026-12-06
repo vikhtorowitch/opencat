@@ -185,6 +185,31 @@ legend { font-weight: 600; font-size: 13px; color: var(--a-muted); padding: 0 6p
 .login-box label input { max-width: 100%; }
 .login-box button { margin-top: 10px; }
 
+/* ---------- Уведомления (PWA) ---------- */
+.push-toggle { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.push-toggle .check { margin: 0; font-size: 15px; }
+.push-state {
+	display: flex; align-items: center; gap: 10px;
+	padding: 12px 14px; border: 1px solid var(--a-border); border-radius: 10px;
+	background: #f8fafc; margin-bottom: 14px;
+}
+.push-dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; flex: none; }
+.push-state[data-state="on"] .push-dot { background: #16a34a; }
+.push-state[data-state="off"] .push-dot { background: #f59e0b; }
+.push-state[data-state="denied"] .push-dot,
+.push-state[data-state="error"] .push-dot,
+.push-state[data-state="unsupported"] .push-dot { background: #dc2626; }
+.push-state[data-state="install"] .push-dot { background: #2563eb; }
+.push-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.push-install { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--a-border); }
+.push-install h3 { margin: 0 0 12px; font-size: 15px; }
+.push-install-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.push-install-cols ol { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+.push-install-cols strong { font-size: 14px; }
+@media (max-width: 780px) {
+	.push-install-cols { grid-template-columns: 1fr; gap: 14px; }
+}
+
 /* ---------- Каталог: дерево разделов ---------- */
 .cat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .cat-head h2 a { color: var(--a-text); text-decoration: none; }

@@ -166,6 +166,15 @@ function schema_migrations(): array {
 			db()->exec(sql_prefix($sql));
 			ensure_index('api_tokens', 'api_tokens_hash', '(token_hash)');
 		},
+		13 => function (): void {
+			// Web Push для админки: подписки устройств. В базе только ключи
+			// подписки, сам endpoint — секрет, поэтому наружу не отдаём.
+			$sql = db_driver() === 'mysql'
+				? "CREATE TABLE IF NOT EXISTS push_subscriptions (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, endpoint_hash CHAR(64) NOT NULL, endpoint TEXT, p256dh TEXT, auth TEXT, admin_id INT UNSIGNED DEFAULT 0, user_agent VARCHAR(255), fails INT DEFAULT 0, last_ok_at DATETIME, created_at DATETIME, UNIQUE KEY push_endpoint (endpoint_hash)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+				: "CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint_hash TEXT NOT NULL UNIQUE, endpoint TEXT, p256dh TEXT, auth TEXT, admin_id INTEGER DEFAULT 0, user_agent TEXT, fails INTEGER DEFAULT 0, last_ok_at TEXT, created_at TEXT)";
+			db()->exec(sql_prefix($sql));
+			ensure_index('push_subscriptions', 'push_endpoint', '(endpoint_hash)');
+		},
 	];
 }
 
