@@ -103,20 +103,16 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 			}
 			return null;
 		};
-		$pluralRu = function (int $n, string $one, string $few, string $many): string {
-			$n = abs($n);
-			if ($n % 100 >= 11 && $n % 100 <= 14) return $many;
-			$d = $n % 10;
-			if ($d === 1) return $one;
-			if ($d >= 2 && $d <= 4) return $few;
-			return $many;
-		};
-		$factText = function (?array $hit, string $default, string $one, string $few, string $many) use ($pluralRu): string {
+		// Формат как в исходной вёрстке: «от 20 штук», «от 3 рабочих дней».
+		// При «от» нужен родительный падеж: 1 → «штуки» / «рабочего дня»,
+		// остальные — «штук» / «рабочих дней» (включая 21 → «штуки»).
+		$factText = function (?array $hit, string $default, string $one, string $many): string {
 			if (!$hit) return $default;
-			$v = $hit['value'];
-			$unit = trim((string)($hit['param']['unit'] ?? ''));
-			if ($unit !== '') return $v . ' ' . $unit;
-			return ctype_digit($v) ? $v . ' ' . $pluralRu((int)$v, $one, $few, $many) : $v;
+			$v = trim((string)$hit['value']);
+			if (!preg_match('/^\d+(?:[.,]\d+)?$/', $v)) return $v; // не число — как есть
+			$n = (int)$v;
+			$word = ($n % 10 === 1 && $n % 100 !== 11) ? $one : $many;
+			return 'от ' . $v . ' ' . $word;
 		};
 
 		$batch = $findFact(
@@ -127,8 +123,8 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 			['srok', 'srok_izgotovleniya', 'term', 'lead_time', 'delivery_time', 'delivery'],
 			['срок', 'изготовлен']
 		);
-		$batchText = $factText($batch, '20 штук', 'штука', 'штуки', 'штук');
-		$termText = $factText($term, '3 дня', 'день', 'дня', 'дней');
+		$batchText = $factText($batch, 'от 20 штук', 'штуки', 'штук');
+		$termText = $factText($term, 'от 3 рабочих дней', 'рабочего дня', 'рабочих дней');
 		// если эти параметры уже выводятся в общем списке — не дублируем
 		$specialIds = array_filter([
 			$batch ? (int)$batch['param']['id'] : 0,
