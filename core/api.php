@@ -113,7 +113,16 @@ function api_product_out(array $p, bool $full = true): array {
 		$out['seo_title'] = (string)($p['seo_title'] ?? '');
 		$out['seo_description'] = (string)($p['seo_description'] ?? '');
 		$out['url'] = site_url() . product_url($p);
-		$out['params'] = param_values((int)$p['id']);
+		// характеристики: params — по коду (как в документации), params_by_id — по id
+		$vals = param_values((int)$p['id']);
+		$byCode = [];
+		foreach ($vals as $pid => $v) {
+			$pp = q1("SELECT code FROM params WHERE id=?", [$pid]);
+			$code = $pp && (string)$pp['code'] !== '' ? (string)$pp['code'] : 'p' . $pid;
+			$byCode[$code] = $v;
+		}
+		$out['params'] = $byCode;
+		$out['params_by_id'] = $vals;
 	}
 	return $out;
 }
@@ -163,8 +172,13 @@ function api_index(): array {
 			'GET    /api/products' => 'товары: ?category_id=&q=&page=&per=',
 			'POST   /api/products' => 'создать товар',
 			'GET    /api/products/{id}' => 'товар с характеристиками',
-			'PATCH  /api/products/{id}' => 'изменить товар',
+			'PATCH  /api/products/{id}' => 'изменить товар (в т.ч. params: код => значение)',
 			'DELETE /api/products/{id}' => 'удалить товар',
+			'GET    /api/params' => 'характеристики: ?category_id=',
+			'POST   /api/params' => 'создать характеристику (category_id, name, code, type)',
+			'GET    /api/params/{id}' => 'характеристика',
+			'PATCH  /api/params/{id}' => 'изменить характеристику',
+			'DELETE /api/params/{id}' => 'удалить характеристику вместе со значениями',
 			'GET    /api/pages' => 'страницы сайта',
 			'POST   /api/pages' => 'создать страницу',
 			'PATCH  /api/pages/{id}' => 'изменить страницу',
@@ -244,6 +258,8 @@ function api_products(array $segs): void {
 			 isset($b['is_active']) ? (int)(bool)$b['is_active'] : 1, (int)($b['sort'] ?? 0),
 			 (int)!empty($b['is_hit']), (int)!empty($b['is_new']), (int)!empty($b['is_featured']), now(), now()]);
 		$pid = (int)last_id();
+		// характеристики товара: params — объект «код или id» => значение
+		if (array_key_exists('params', $b)) api_product_params_save($pid, $cid, $b['params']);
 		cache_clear();
 		$created = q1("SELECT * FROM products WHERE id=?", [$pid]);
 		api_ok(['id' => $pid, 'slug' => $slug,
@@ -283,11 +299,19 @@ function api_products(array $segs): void {
 			$fields[] = 'slug=?';
 			$bind[] = slug_unique('products', slugify((string)$b['slug']), $id);
 		}
-		if (!$fields) api_fail('Нет полей для изменения');
-		$fields[] = 'updated_at=?';
-		$bind[] = now();
-		$bind[] = $id;
-		q("UPDATE products SET " . implode(', ', $fields) . " WHERE id=?", $bind);
+		if (array_key_exists('params', $b)) {
+			api_product_params_save($id, (int)$p['category_id'], $b['params']);
+		}
+		if (!empty($b['params_clear'])) {
+			q("DELETE FROM product_params WHERE product_id=?", [$id]);
+		}
+		if (!$fields && !array_key_exists('params', $b) && empty($b['params_clear'])) api_fail('Нет полей для изменения');
+		if ($fields) {
+			$fields[] = 'updated_at=?';
+			$bind[] = now();
+			$bind[] = $id;
+			q("UPDATE products SET " . implode(', ', $fields) . " WHERE id=?", $bind);
+		}
 		cache_clear();
 		api_ok(['updated' => $id]);
 	}
@@ -623,6 +647,186 @@ function api_admin_list(string $table): void {
 	api_ok(['total' => $total, 'page' => $page, 'per' => $per, 'items' => $rows]);
 }
 
+/** Коды параметров раздела и его родителей: code => id */
+function api_param_codes(int $cid): array {
+	$map = [];
+	foreach (cat_chain($cid) as $c) {
+		foreach (params_by_category((int)$c['id']) as $pp) {
+			$code = (string)($pp['code'] ?? '');
+			if ($code !== '' && !isset($map[$code])) $map[$code] = (int)$pp['id'];
+		}
+	}
+	return $map;
+}
+
+/**
+ * Записать значения характеристик товара.
+ * $input — объект «код или id» => значение, либо список [{param_id|code, value}].
+ * Пустое значение удаляет характеристику.
+ */
+function api_product_params_save(int $pid, int $cid, $input): void {
+	if (!is_array($input)) api_fail('params должен быть объектом «код или id» => значение');
+
+	$codes = api_param_codes($cid);
+	$pairs = [];
+	foreach ($input as $k => $v) {
+		if (is_array($v) && array_key_exists('value', $v)) {
+			$key = $v['param_id'] ?? $v['code'] ?? $k;
+			$val = (string)$v['value'];
+		} else {
+			$key = $k;
+			$val = is_scalar($v) ? (string)$v : '';
+		}
+		$pairs[] = [$key, $val];
+	}
+
+	$unknown = [];
+	foreach ($pairs as $pair) {
+		list($key, $val) = $pair;
+		$paramId = 0;
+		if (is_int($key) || ctype_digit((string)$key)) {
+			$paramId = (int)$key;
+			if (!q1("SELECT id FROM params WHERE id=?", [$paramId])) {
+				$unknown[] = (string)$key;
+				continue;
+			}
+		} else {
+			$paramId = (int)($codes[(string)$key] ?? 0);
+			if (!$paramId) {
+				$unknown[] = (string)$key;
+				continue;
+			}
+		}
+		q("DELETE FROM product_params WHERE product_id=? AND param_id=?", [$pid, $paramId]);
+		if (trim($val) !== '') {
+			q("INSERT INTO product_params (product_id, param_id, value) VALUES (?,?,?)", [$pid, $paramId, $val]);
+		}
+	}
+	if ($unknown) {
+		api_fail('Неизвестные параметры: ' . implode(', ', $unknown)
+			. '. Сначала создайте их через POST /api/params', 422);
+	}
+}
+
+/** Характеристики: /api/params — список, создание, правка, удаление */
+function api_params(array $segs): void {
+	$id = isset($segs[0]) && ctype_digit($segs[0]) ? (int)$segs[0] : 0;
+	$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+	$types = ['number', 'string', 'bool', 'list'];
+
+	if ($method === 'GET' && $id === 0) {
+		api_need('read');
+		$cid = (int)($_GET['category_id'] ?? 0);
+		$rows = $cid
+			? q("SELECT * FROM params WHERE category_id=? ORDER BY sort, id", [$cid])->fetchAll()
+			: q("SELECT * FROM params ORDER BY category_id, sort, id")->fetchAll();
+		$out = [];
+		foreach ($rows as $r) {
+			$out[] = [
+				'id' => (int)$r['id'], 'category_id' => (int)$r['category_id'],
+				'name' => (string)$r['name'], 'code' => (string)$r['code'],
+				'type' => (string)$r['type'], 'unit' => (string)($r['unit'] ?? ''),
+				'options' => param_options($r['options'] ?? ''),
+				'sort' => (int)$r['sort'],
+				'in_filter' => (int)($r['in_filter'] ?? 0),
+				'in_card' => (int)($r['in_card'] ?? 0),
+			];
+		}
+		api_ok(['items' => $out, 'count' => count($out)]);
+	}
+
+	if ($method === 'GET') {
+		api_need('read');
+		$r = q1("SELECT * FROM params WHERE id=?", [$id]);
+		if (!$r) api_fail('Параметр не найден', 404);
+		api_ok(['param' => [
+			'id' => (int)$r['id'], 'category_id' => (int)$r['category_id'],
+			'name' => (string)$r['name'], 'code' => (string)$r['code'],
+			'type' => (string)$r['type'], 'unit' => (string)($r['unit'] ?? ''),
+			'options' => param_options($r['options'] ?? ''),
+			'sort' => (int)$r['sort'],
+			'in_filter' => (int)($r['in_filter'] ?? 0),
+			'in_card' => (int)($r['in_card'] ?? 0),
+		]]);
+	}
+
+	if ($method === 'POST') {
+		api_need('write');
+		$b = api_body();
+		$cid = (int)($b['category_id'] ?? 0);
+		$name = trim((string)($b['name'] ?? ''));
+		if (!$cid || !cat_by($cid)) api_fail('Нужен существующий category_id');
+		if ($name === '') api_fail('Нужно поле name');
+
+		$type = (string)($b['type'] ?? 'string');
+		if (!in_array($type, $types, true)) api_fail('type: number, string, bool или list');
+		$code = trim((string)($b['code'] ?? ''));
+		if ($code === '') $code = slugify($name);
+		$code = preg_replace('/[^a-z0-9_]/', '_', strtolower($code));
+		$code = param_code_unique($cid, $code);
+
+		$options = $b['options'] ?? null;
+		if (is_array($options)) $options = json_encode(array_values($options), JSON_UNESCAPED_UNICODE);
+
+		q("INSERT INTO params (category_id, name, code, type, unit, options, sort, in_filter, in_card, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+			[$cid, $name, $code, $type, trim((string)($b['unit'] ?? '')), $options,
+			 (int)($b['sort'] ?? 0),
+			 isset($b['in_filter']) ? (int)(bool)$b['in_filter'] : 1,
+			 isset($b['in_card']) ? (int)(bool)$b['in_card'] : 1,
+			 now(), now()]);
+		cache_clear();
+		api_ok(['id' => (int)last_id(), 'code' => $code]);
+	}
+
+	if ($method === 'PATCH' || $method === 'PUT') {
+		api_need('write');
+		$r = q1("SELECT * FROM params WHERE id=?", [$id]);
+		if (!$r) api_fail('Параметр не найден', 404);
+		$b = api_body();
+		$fields = [];
+		$bind = [];
+		foreach (['name' => 'str', 'unit' => 'str', 'type' => 'str', 'sort' => 'int', 'in_filter' => 'int', 'in_card' => 'int'] as $k => $t) {
+			if (!array_key_exists($k, $b)) continue;
+			$v = $b[$k];
+			if ($t === 'int') $v = (int)(bool)$v;
+			else $v = trim((string)$v);
+			if ($k === 'type' && !in_array($v, $types, true)) api_fail('type: number, string, bool или list');
+			if ($k === 'name' && $v === '') api_fail('name не может быть пустым');
+			$fields[] = "$k=?";
+			$bind[] = $v;
+		}
+		if (array_key_exists('options', $b)) {
+			$o = $b['options'];
+			$fields[] = 'options=?';
+			$bind[] = is_array($o) ? json_encode(array_values($o), JSON_UNESCAPED_UNICODE) : (string)$o;
+		}
+		if (array_key_exists('code', $b) && trim((string)$b['code']) !== '') {
+			$code = preg_replace('/[^a-z0-9_]/', '_', strtolower(trim((string)$b['code'])));
+			$fields[] = 'code=?';
+			$bind[] = param_code_unique((int)$r['category_id'], $code, $id);
+		}
+		if (!$fields) api_fail('Нет полей для изменения');
+		$fields[] = 'updated_at=?';
+		$bind[] = now();
+		$bind[] = $id;
+		q("UPDATE params SET " . implode(', ', $fields) . " WHERE id=?", $bind);
+		cache_clear();
+		api_ok(['updated' => $id]);
+	}
+
+	if ($method === 'DELETE') {
+		api_need('write');
+		$r = q1("SELECT * FROM params WHERE id=?", [$id]);
+		if (!$r) api_fail('Параметр не найден', 404);
+		q("DELETE FROM product_params WHERE param_id=?", [$id]);
+		q("DELETE FROM params WHERE id=?", [$id]);
+		cache_clear();
+		api_ok(['deleted' => $id]);
+	}
+
+	api_fail('Метод не поддерживается', 405);
+}
+
 /** Точка входа API: /api/... */
 function api_dispatch(array $segs): void {
 	global $nocache;
@@ -646,6 +850,7 @@ function api_dispatch(array $segs): void {
 	switch ($res) {
 		case 'ping': api_ok(['time' => now(), 'version' => function_exists('app_version') ? app_version() : '']);
 		case 'products': api_products(array_slice($segs, 1));
+		case 'params': api_params(array_slice($segs, 1));
 		case 'categories': api_categories(array_slice($segs, 1));
 		case 'pages': api_texts('pages', array_slice($segs, 1));
 		case 'news': api_texts('news', array_slice($segs, 1));

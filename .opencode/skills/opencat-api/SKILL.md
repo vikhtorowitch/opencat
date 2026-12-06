@@ -57,8 +57,11 @@ curl -X POST https://site.ru/api/products \
 | `GET /api/products?category_id=&q=&page=&per=` | list products |
 | `GET /api/products/{id}` | product with its parameters |
 | `POST /api/products` | create a product |
-| `PATCH /api/products/{id}` | update a product |
+| `PATCH /api/products/{id}` | update a product (also `params`: code → value) |
 | `DELETE /api/products/{id}` | delete a product |
+| `GET /api/params?category_id=` | product parameters of a category |
+| `POST /api/params` | create a parameter |
+| `GET/PATCH/DELETE /api/params/{id}` | parameter by id |
 | `GET /api/categories` | category tree (`?flat=1` for a flat list) |
 | `POST/PATCH/DELETE /api/categories[/{id}]` | categories |
 | `GET/POST/PATCH/DELETE /api/pages[/{id}]` | site pages |
@@ -109,8 +112,34 @@ curl -X PATCH https://site.ru/api/products/42 \
 File names come from the `POST /api/media` response (`name` field), or use
 `assets/…` paths.
 
-### Change settings
+### Set product parameters
 
+Parameters belong to a category. Create them once, then set values per product
+by code (or by parameter id):
+
+```bash
+# 1. see the parameters of a category
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://site.ru/api/params?category_id=3"
+
+# 2. create a parameter if it does not exist yet
+curl -X POST https://site.ru/api/params \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"category_id":3,"name":"Партия","code":"partiya","type":"number","unit":"шт","in_card":0}'
+
+# 3. set values for a product
+curl -X PATCH https://site.ru/api/products/42 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"params":{"partiya":"20","srok":"3"}}'
+```
+
+- An empty value (`""`) removes the parameter from the product.
+- `params_clear: true` removes all values of the product.
+- A code that does not exist in the product's category chain returns `422`.
+- `type` is one of `number`, `string`, `bool`, `list` (for `list` pass
+  `options` as an array).
+
+### Change settings
 ```bash
 curl -X PATCH https://site.ru/api/settings \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

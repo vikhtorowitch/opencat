@@ -34,7 +34,8 @@ Parameters: `category_id` (includes subcategories), `q` (title search),
 ### GET /api/products/{id}
 
 Same fields plus `description`, `seo_title`, `seo_description`, `url`,
-`params` (parameter values: `{"material":"Plywood","size":"15"}`).
+`params` (parameter values by code: `{"material":"Plywood","size":"15"}`) and
+`params_by_id` (the same values keyed by parameter id).
 
 ### POST /api/products
 
@@ -60,12 +61,55 @@ Response: `{"ok":true,"id":42,"slug":"...","url":"https://site.ru/catalog/..."}`
 ### PATCH /api/products/{id}
 
 Only the fields you send are changed. `images` replaces the list entirely.
-`slug` may be omitted.
+`slug` may be omitted. `params` sets parameter values (see Parameters below);
+`params_clear: true` removes all of them.
 
 ### DELETE /api/products/{id}
 
 Deletes the product, its variants and parameter values; image files in
 `uploads` are removed from disk.
+
+## Parameters
+
+### GET /api/params?category_id=
+
+Lists parameters (all, or of one category).
+
+```json
+{"ok": true, "count": 2, "items": [
+  {"id": 7, "category_id": 3, "name": "Партия", "code": "partiya",
+   "type": "number", "unit": "шт", "options": [], "sort": 0,
+   "in_filter": 1, "in_card": 1}
+]}
+```
+
+### POST /api/params
+
+Required: `category_id`, `name`. Optional: `code` (transliterated from the name
+and made unique), `type` (`number`, `string`, `bool`, `list`), `unit`,
+`options` (array, for `list`), `sort`, `in_filter`, `in_card`.
+
+Response: `{"ok":true,"id":7,"code":"partiya"}`
+
+### PATCH /api/params/{id}
+
+Any of `name`, `code`, `type`, `unit`, `options`, `sort`, `in_filter`, `in_card`.
+
+### DELETE /api/params/{id}
+
+Deletes the parameter and all product values that used it.
+
+### Product parameter values
+
+`POST`/`PATCH /api/products` accept `params` as an object keyed by code or by
+parameter id:
+
+```json
+{"params": {"partiya": "20", "srok": "3"}}
+```
+
+An empty value removes the parameter from the product. A code that is not in the
+product's category chain returns `422`.
 
 ## Categories
 

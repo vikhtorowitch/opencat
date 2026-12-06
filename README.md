@@ -121,6 +121,10 @@ curl -X POST https://ваш-сайт/api/media \
 | `GET /api/products?category_id=&q=&page=&per=` | товары, с фильтрами и пагинацией |
 | `POST /api/products` | создать товар |
 | `GET/PATCH/DELETE /api/products/{id}` | товар с характеристиками, изменение, удаление |
+| `GET /api/params?category_id=` | характеристики раздела |
+| `POST /api/params` | создать характеристику (`category_id`, `name`, `code`, `type`) |
+| `GET/PATCH/DELETE /api/params/{id}` | характеристика по id |
+| `PATCH /api/products/{id}` с `params` | значения характеристик: `{"partiya":"20"}` |
 | `GET /api/categories` (`?flat=1`) | дерево разделов или плоский список |
 | `POST/PATCH/DELETE /api/categories[/{id}]` | разделы (удаление только пустого) |
 | `GET/POST/PATCH/DELETE /api/pages[/{id}]` | страницы сайта |
