@@ -81,12 +81,67 @@ $startIdx = $firstVariant ? ($vTarget[(int)$firstVariant['id']] ?? 0) : 0;
 			<button type="submit" class="btn btn-solid">В корзину</button>
 		</form>
 
+		<?php
+		// «Партия» и «Срок»: берём из параметров товара (по коду или названию),
+		// иначе показываем значения по умолчанию.
+		$findFact = function (array $codes, array $needles) use ($p, $param_values) {
+			$values = $param_values ?? [];
+			// ищем в своём разделе, затем в родительских — параметры часто заданы выше
+			foreach (array_reverse(cat_chain((int)$p['category_id'])) as $c) {
+				foreach (params_by_category((int)$c['id']) as $pp) {
+					$code = strtolower(trim((string)($pp['code'] ?? '')));
+					$nameL = mb_strtolower((string)($pp['name'] ?? ''), 'UTF-8');
+					$byName = false;
+					foreach ($needles as $needle) {
+						if ($needle !== '' && mb_strpos($nameL, $needle, 0, 'UTF-8') !== false) { $byName = true; break; }
+					}
+					if (!in_array($code, $codes, true) && !$byName) continue;
+					$raw = trim((string)($values[(int)$pp['id']] ?? ''));
+					if ($raw === '') continue;
+					return ['param' => $pp, 'value' => $raw];
+				}
+			}
+			return null;
+		};
+		$pluralRu = function (int $n, string $one, string $few, string $many): string {
+			$n = abs($n);
+			if ($n % 100 >= 11 && $n % 100 <= 14) return $many;
+			$d = $n % 10;
+			if ($d === 1) return $one;
+			if ($d >= 2 && $d <= 4) return $few;
+			return $many;
+		};
+		$factText = function (?array $hit, string $default, string $one, string $few, string $many) use ($pluralRu): string {
+			if (!$hit) return $default;
+			$v = $hit['value'];
+			$unit = trim((string)($hit['param']['unit'] ?? ''));
+			if ($unit !== '') return $v . ' ' . $unit;
+			return ctype_digit($v) ? $v . ' ' . $pluralRu((int)$v, $one, $few, $many) : $v;
+		};
+
+		$batch = $findFact(
+			['partiya', 'party', 'min_partiya', 'min_qty', 'minimalnaya_partiya', 'tirazh'],
+			['партия', 'тираж', 'минимальн']
+		);
+		$term = $findFact(
+			['srok', 'srok_izgotovleniya', 'term', 'lead_time', 'delivery_time', 'delivery'],
+			['срок', 'изготовлен']
+		);
+		$batchText = $factText($batch, '20 штук', 'штука', 'штуки', 'штук');
+		$termText = $factText($term, '3 дня', 'день', 'дня', 'дней');
+		// если эти параметры уже выводятся в общем списке — не дублируем
+		$specialIds = array_filter([
+			$batch ? (int)$batch['param']['id'] : 0,
+			$term ? (int)$term['param']['id'] : 0,
+		]);
+		?>
 		<dl class="product-facts">
 			<?php foreach ($param_rows as $row): ?>
+			<?php if (in_array((int)$row['id'], $specialIds, true)) continue; ?>
 			<div><dt><?= e($row['name']) ?></dt><dd><?= e($row['value']) ?></dd></div>
 			<?php endforeach; ?>
-			<div><dt>Партия</dt><dd>от 20 штук</dd></div>
-			<div><dt>Срок</dt><dd>от 3 рабочих дней</dd></div>
+			<div><dt>Партия</dt><dd><?= e($batchText) ?></dd></div>
+			<div><dt>Срок</dt><dd><?= e($termText) ?></dd></div>
 		</dl>
 	</div>
 </article>
